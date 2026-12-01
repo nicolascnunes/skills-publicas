@@ -7,22 +7,22 @@ Sem dependências de npm: só Node 18 ou mais novo.
 
 | Skill | O que faz |
 | --- | --- |
-| `prototipo-tela` | Cria a próxima iteração de um protótipo de UI (`prototipos/<feature>/v<N>/<tela>.html`), um arquivo por estado de cada interação, sem nunca editar iterações antigas. Começa decidindo se vale prototipar ou implementar direto. |
-| `prototipo-canvas` | Roda `scripts/gerar-canvas.mjs`, que monta um `canvas.html` estilo Figma (linhas = iterações, colunas = telas e estados) que abre com duplo clique, sem servidor nem rede. Traz também `scripts/capturar.js`, para salvar a tela de produção como HTML autocontido. |
+| `prototipo` | Protótipo de UI por iterações num canvas estilo Figma, sem servidor. Começa decidindo se vale prototipar ou implementar direto. Captura a tela real como `v1` (`scripts/capturar.js`), cria a próxima iteração com um arquivo por tela e por estado da interação, sem nunca editar iterações antigas, e gera o `canvas.html` (`scripts/gerar-canvas.mjs`), que abre com duplo clique, sem rede. |
 
 ## Fluxo
 
 1. Na tela real do produto (produção ou localhost), abra o console do navegador (F12), cole o
-   conteúdo de `prototipo-canvas/scripts/capturar.js` e salve o `.html` baixado em
+   conteúdo de `prototipo/scripts/capturar.js` e salve o `.html` baixado em
    `prototipos/<feature>/v1/<tela>.html`. O arquivo sai com CSS, fontes e imagens embutidos.
-2. Peça a melhoria ao agente com a skill `prototipo-tela`: ele cria `v2/` com as telas e os
-   estados da interação (`<tela>--1-modal-aberto.html`, `<tela>--2-erro-validacao.html`…).
-3. Rode a skill `prototipo-canvas` (ou o comando abaixo) e abra o `canvas.html`.
+2. Peça a melhoria ao agente com a skill `prototipo`: ele cria `v2/` com as telas e os estados da
+   interação (`<tela>--1-modal-aberto.html`, `<tela>--2-erro-validacao.html`…).
+3. O agente roda o gerador e devolve o caminho do `canvas.html`. Linhas são iterações, colunas são
+   telas e estados.
 4. Clique num elemento de qualquer tela do canvas: a referência (`v2/dashboard.html > #salvar`)
    vai para a área de transferência, para colar no próximo pedido ao agente.
 
 ```bash
-node prototipo-canvas/scripts/gerar-canvas.mjs prototipos/<feature>
+node prototipo/scripts/gerar-canvas.mjs prototipos/<feature>
 ```
 
 Saídas: `0` canvas gerado · `1` pasta inválida · `2` iteração antiga alterada (crie a próxima
@@ -34,22 +34,20 @@ Os arquivos são texto. Leia cada URL abaixo e grave o conteúdo exatamente igua
 relativo, dentro da pasta de skills do seu agente:
 
 ```
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo-tela/SKILL.md
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo-canvas/SKILL.md
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo-canvas/scripts/gerar-canvas.mjs
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo-canvas/scripts/capturar.js
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo/SKILL.md
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo/scripts/gerar-canvas.mjs
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo/scripts/capturar.js
 ```
 
 Pedido pronto para o agente:
 
-> Leia as 4 URLs listadas na seção "Copiar para um ambiente sem `git clone`" do README de
+> Leia as 3 URLs listadas na seção "Copiar para um ambiente sem `git clone`" do README de
 > https://github.com/nicolascnunes/skills-publicas e grave cada arquivo, byte a byte, na nossa pasta
-> de skills mantendo os caminhos `prototipo-tela/SKILL.md`, `prototipo-canvas/SKILL.md`,
-> `prototipo-canvas/scripts/gerar-canvas.mjs` e `prototipo-canvas/scripts/capturar.js`. Depois rode
-> `node prototipo-canvas/scripts/gerar-canvas.mjs` sem argumentos e confirme que ele sai com código 1
-> mostrando o uso.
+> de skills mantendo os caminhos `prototipo/SKILL.md`, `prototipo/scripts/gerar-canvas.mjs` e
+> `prototipo/scripts/capturar.js`. Depois rode `node prototipo/scripts/gerar-canvas.mjs` sem
+> argumentos e confirme que ele sai com código 1 mostrando o uso.
 
 ## Origem
 
-Desenvolvido e testado (37 checks, verificação independente) num repositório privado; aqui fica só
+Desenvolvido e testado (38 checks, verificação independente) num repositório privado; aqui fica só
 a parte portável. Licença MIT.

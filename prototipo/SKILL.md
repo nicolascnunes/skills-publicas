@@ -1,11 +1,12 @@
 ---
-name: prototipo-tela
-description: Cria a próxima iteração de um protótipo de UI como arquivos HTML numa pasta vN, a partir das telas da iteração anterior, para comparar no canvas. Use quando o usuário pedir uma melhoria de tela (mudar botão, criar ação, ajustar layout) em modo protótipo, ou disser "prototipo-tela", "nova iteração", "v2 da tela". Não use para editar o código real do produto nem para gerar o canvas (isso é a skill prototipo-canvas).
+name: prototipo
+description: Protótipo de UI por iterações num canvas estilo Figma, sem servidor. Captura a tela real como v1 (scripts/capturar.js), cria a próxima iteração vN com um arquivo HTML por tela e por estado da interação, e gera o canvas.html (scripts/gerar-canvas.mjs). Use quando o usuário pedir uma melhoria de tela em modo protótipo (mudar botão, criar ação, ajustar layout), "nova iteração", "v2 da tela", "gerar canvas", "atualizar canvas" ou "prototipo". Não use para editar o código real do produto.
 ---
 
-# prototipo-tela
+# prototipo
 
-Você escreve telas de protótipo. Quem monta o canvas é o script `gerar-canvas.mjs`, nunca você.
+Você escreve telas de protótipo; quem monta o canvas é o script `scripts/gerar-canvas.mjs`, nunca
+você. Os dois scripts desta pasta só precisam de Node 18 ou mais novo, sem `npm install`.
 
 ## Antes: protótipo ou implementação direta?
 
@@ -28,18 +29,28 @@ implementação, e valide em localhost. O canvas continua útil depois, como rev
 na produção vira a `v1`, `capturar.js` no localhost já implementado (com os estados da interação)
 vira a `v2`, e o `gerar-canvas.mjs` mostra o antes e depois para quem aprova.
 
+**Pedido só de canvas** ("gerar canvas", "atualizar canvas"): pule direto para o passo 3 e não
+crie iteração nem edite tela.
+
 ## Estrutura
 
 ```
 prototipos/<feature>/
-  v1/<tela>.html     ← tela atual (capturada da produção com prototipo-canvas/scripts/capturar.js)
+  v1/<tela>.html     ← tela atual (capturada com scripts/capturar.js)
   v2/<tela>.html     ← primeira proposta
   notas.json         ← {"v2": "o que mudou e por quê"}
   canvas.html        ← gerado pelo script, não edite
   canvas.lock.json   ← gerado pelo script, não edite
 ```
 
-## Regras
+## Passo 1: a v1 é a tela real
+
+Na tela real (produção ou localhost), o usuário abre o console do navegador (F12), cola o conteúdo
+de `scripts/capturar.js` e salva o `.html` baixado em `prototipos/<feature>/v1/<tela>.html`. O
+arquivo sai com CSS, fontes e imagens embutidos e sem scripts. Não reconstrua a v1 a partir do
+código-fonte: ela tem que ser o que está publicado.
+
+## Passo 2: criar a próxima iteração
 
 1. **Nunca edite uma iteração que não seja a última.** Para qualquer pedido de mudança, crie
    `v<N+1>/`. A única exceção: corrigir a iteração que você acabou de criar, antes de o usuário
@@ -64,10 +75,21 @@ prototipos/<feature>/
    não existe, deixe isso explícito em `notas.json`.
 7. **Registre o porquê** em `notas.json`, chave `v<N+1>`, uma ou duas frases: o que mudou e o
    pedido que originou. Mantenha o JSON válido.
-8. Referência colada pelo usuário no formato `v2/dashboard.html > #reserve-modal-save` aponta o
-   elemento exato: localize por esse seletor no arquivo da iteração citada.
+8. Referência colada pelo usuário no formato `v2/dashboard.html > #salvar` aponta o elemento
+   exato: localize por esse seletor no arquivo da iteração citada.
 
-## Ao terminar
+## Passo 3: gerar o canvas
 
-Rode a skill `prototipo-canvas` (ou `node <pasta-da-skill-prototipo-canvas>/scripts/gerar-canvas.mjs prototipos/<feature>`) e
-devolva ao usuário o caminho do `canvas.html` e uma linha com o que mudou nesta iteração.
+```bash
+node <pasta-desta-skill>/scripts/gerar-canvas.mjs prototipos/<feature>
+```
+
+| Código | Significa | O que fazer |
+| --- | --- | --- |
+| 0 | `canvas.html` gerado; a saída é o caminho dele | devolva o caminho ao usuário com uma linha do que mudou |
+| 1 | pasta não informada ou inexistente | corrija o caminho e rode de novo |
+| 2 | uma iteração antiga foi alterada ou teve arquivo apagado | não "conserte" o lock: desfaça a alteração na iteração antiga, ponha a mudança numa iteração nova e rode de novo |
+| 3 | convenção inválida (sem `v<N>`, subpasta fora do padrão, `notas.json` inválido) | relate a mensagem ao usuário e corrija o que ela aponta |
+
+Nunca edite `canvas.html` nem `canvas.lock.json` à mão. No canvas, clicar num elemento copia a
+referência dele (`v2/dashboard.html > #salvar`) para o usuário colar no próximo pedido.
