@@ -64,7 +64,8 @@
   });
   const total = (id) => ligacoesDe(id).length;
   const tocam = (id, tipo) => [...new Set(ligacoesDe(id).map((x) => x.outro))].filter((o) => nos.get(o).tipo === tipo);
-  const abertosDe = (id) => tocam(id, 'aberto').filter((a) => nos.get(a).status === 'aberto').length;
+  // só os que estão registrados aqui ou que citam este componente, não os que ele cita
+  const abertosDe = (id) => new Set(ligacoesDe(id).filter((x) => !x.sai && nos.get(x.outro).tipo === 'aberto' && nos.get(x.outro).status === 'aberto').map((x) => x.outro)).size;
   function rotulo(id) {
     const n = nos.get(id);
     if (!n) return frames.get(id).titulo;
@@ -337,7 +338,7 @@
   }
 
   // ---------- câmera ----------
-  let parado = 0, quadro = 0, anima = 0;
+  let parado = 0, quadro = 0, anima = 0, destino = null;
   const limitar = (z) => Math.min(MAX, Math.max(MIN, z));
   const pedirPintura = () => { if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; pintar(); }); };
   // Título do frame de longe: tamanho na tela proporcional à largura dele. Durante o movimento só
@@ -372,17 +373,19 @@
     if (!sel) trilha();
     pedirPintura();
   }
+  function pararAnimacao() { cancelAnimationFrame(anima); destino = null; }
   function mover(x, y, z) {
-    cancelAnimationFrame(anima);
+    pararAnimacao();
     if (!animado || matchMedia('(prefers-reduced-motion: reduce)').matches) { [vx, vy, vz] = [x, y, z]; ver(); return; }
     // interpola o centro e o logaritmo do zoom, para o caminho não dar saltos
     const W = area.clientWidth / 2, H = area.clientHeight / 2, z0 = vz, c0 = [(W - vx) / vz, (H - vy) / vz], c1 = [(W - x) / z, (H - y) / z], t0 = performance.now();
+    destino = { vx: x, vy: y, vz: z };
     const passo = (t) => {
       const k = Math.min(1, Math.max(0, (t - t0) / 220)), e = 1 - (1 - k) ** 3;
       vz = z0 * (z / z0) ** e;
       vx = W - (c0[0] + (c1[0] - c0[0]) * e) * vz;
       vy = H - (c0[1] + (c1[1] - c0[1]) * e) * vz;
-      if (k === 1) [vx, vy, vz] = [x, y, z];
+      if (k === 1) { [vx, vy, vz] = [x, y, z]; destino = null; }
       ver();
       if (k < 1) anima = requestAnimationFrame(passo);
     };
@@ -408,7 +411,7 @@
     if (z !== vz || !visivel) enquadrar(c, z, z);
   }
   function zoomEm(px, py, z) {
-    cancelAnimationFrame(anima);
+    pararAnimacao();
     z = limitar(z);
     vx = px - ((px - vx) * z) / vz;
     vy = py - ((py - vy) * z) / vz;
@@ -497,7 +500,7 @@
 
   // ---------- seleção ----------
   function selecionar(id, { camera = 'nada', guardar = true, painel = true } = {}) {
-    if (guardar && (id !== sel || camera !== 'nada')) historia.push({ sel, vx, vy, vz });
+    if (guardar && (id !== sel || camera !== 'nada')) historia.push({ sel, vx, vy, vz, ...destino });
     sel = id;
     previa = -1;
     if (id && painel) abrirPainel(true);
@@ -539,13 +542,13 @@
     if (r[0]?.[0] !== f.id) r.unshift([f.id, f.titulo]);
     return r;
   }
+  function frameNoCentro() {
+    const x = (area.clientWidth / 2 - vx) / vz, y = (area.clientHeight / 2 - vy) / vz;
+    return [...frames.values()].find((f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h)?.id;
+  }
   let trilhaAtual = '';
   function trilha() {
-    let onde = sel;
-    if (!onde && nivelAtual !== 'longe') { // sem seleção, mostra o frame no centro da tela
-      const x = (area.clientWidth / 2 - vx) / vz, y = (area.clientHeight / 2 - vy) / vz;
-      onde = [...frames.values()].find((f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h)?.id;
-    }
+    const onde = sel ?? (nivelAtual === 'longe' ? null : frameNoCentro());
     const html = [['', D.doc.modulo], ...(onde ? caminho(onde) : [])].map(([id, t]) => `<button data-ir="${esc(id)}">${esc(t)}</button>`).join('<span>›</span>');
     if (html !== trilhaAtual) { trilhaAtual = html; $('trilha').innerHTML = html; }
   }
@@ -554,8 +557,8 @@
   const GRUPOS = {
     registrado: (sai, t) => (sai ? 'Registrado em' : t === 'decisao' ? 'Decisões' : 'Em aberto'),
     cobre: (sai) => (sai ? 'Cobre' : 'Critérios que cobrem'),
-    persona: (sai) => (sai ? 'Persona' : 'Critérios desta persona'),
     envolve: (sai) => (sai ? 'Envolve' : 'Envolvido por'),
+    persona: (sai) => (sai ? 'Persona' : 'Critérios desta persona'),
     alterou: (sai) => (sai ? 'Alterou' : 'Mudanças'),
     menciona: (sai, t) => (sai ? 'Menciona' : t === 'decisao' ? 'Decisões que citam' : t === 'aberto' ? 'Em aberto que citam' : 'Citado por'),
     fk: (sai) => (sai ? 'Chave estrangeira' : 'Referenciada por'),
@@ -605,7 +608,7 @@
       partes.at(-1).itens.push(itemHtml(x.outro, esc(frames.get(frameDe(x.outro)).titulo), i + 1) + (i === previa ? `<div class="caixa-previa">${textoDe(nos.get(x.outro))}</div>` : ''));
     });
     const teclas = lista.length ? `<p class="sub"><kbd>1</kbd>${lista.length > 1 ? `–<kbd>${Math.min(9, lista.length)}</kbd>` : ''} segue a ligação · <kbd>[</kbd> <kbd>]</kbd> prévia · <kbd>Alt ←</kbd> volta</p>` : '<p class="sub">Nada ligado a isto ainda</p>';
-    return `<h2>${esc(n.tipo === 'coluna' ? n.id : n.titulo)}</h2><p class="sub">${esc(subtitulo(n))}</p>${textoDe(n)}${teclas}${partes.map((p) => `<h4 class="secao">${p.g} · ${p.itens.length}</h4>${p.itens.join('')}`).join('')}`;
+    return `<h2>${esc(n.tipo === 'coluna' ? n.id : n.titulo)}</h2><p class="sub">${n.tipo === 'mensagem' ? `${esc(n.deAtor)} → ${esc(n.paraAtor)} · <a class="ref" href="#" data-ref="${esc(n.pai)}">${esc(nos.get(n.pai).titulo)}</a>` : esc(subtitulo(n))}</p>${textoDe(n)}${teclas}${partes.map((p) => `<h4 class="secao">${p.g} · ${p.itens.length}</h4>${p.itens.join('')}`).join('')}`;
   }
   function painelDoFrame(f) {
     const fora = [...tocam(f.id, 'decisao'), ...tocam(f.id, 'aberto')];
@@ -667,7 +670,7 @@
     let achados = [], i = 0;
     const marcar = () => [...lista.children].forEach((e, j) => { e.classList.toggle('previa', j === i); if (j === i) e.scrollIntoView({ block: 'nearest' }); });
     const listar = () => {
-      const t = normal(campo.value.trim());
+      const t = normal(campo.value.trim().replace(/\s+/g, ' '));
       const nota = (o) => (o.id === t ? 3 : o.id.startsWith(t) ? 2 : o.chave.includes(t) ? 1 : 0);
       achados = opcoes.filter((o) => o.texto.includes(t)).sort((a, b) => nota(b) - nota(a)).slice(0, 60);
       i = 0;
@@ -685,8 +688,14 @@
     listar();
     campo.focus();
   }
-  const textoPuro = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
-  const opcaoItem = (n) => ({ id: normal(n.id), nome: nomeItem(n.id), extra: n.tipo === 'pagina' ? PAGINA[n.tipoPagina] : NOME[n.tipo], cor: COR[n.tipo], chave: normal(`${n.id} ${n.titulo}`), texto: normal(`${n.id} ${n.titulo} ${n.papel ?? ''} ${n.fisico ?? ''} ${n.md}`), ir: () => seguir(n.id) });
+  // texto como aparece na tela, sem marcação e numa linha só
+  function textoPuro(html) {
+    const d = document.createElement('div');
+    d.innerHTML = html.replace(/<\/?(p|li|ul|ol|h\d|tr|td|th|pre|div|blockquote)\b/g, ' $&');
+    return d.textContent.replace(/\s+/g, ' ');
+  }
+  const visivel = memo((id) => { const n = nos.get(id); return normal(`${n.id} ${n.titulo} ${n.papel ?? ''} ${n.fisico ?? ''} ${(n.passos ?? []).map((p) => `${p.passo} ${textoPuro(p.html)}`).join(' ')} ${textoPuro(n.html ?? '')}`); });
+  const opcaoItem = (n) => ({ id: normal(n.id), nome: nomeItem(n.id), extra: n.tipo === 'pagina' ? PAGINA[n.tipoPagina] : NOME[n.tipo], cor: COR[n.tipo], chave: normal(`${n.id} ${n.titulo}`), texto: visivel(n.id), ir: () => seguir(n.id) });
   const opcaoFrame = (f) => ({ id: normal(f.titulo), nome: esc(f.titulo), extra: f.contagem, cor: '#3b5bfd', chave: normal(f.titulo), texto: normal(f.titulo), ir: () => seguir(f.id) });
   const opcaoComando = ([nome, c]) => ({ id: normal(nome), nome, extra: 'Comando', cor: '#93a0b8', chave: normal(nome), texto: normal(nome), ir: () => ACOES[c]() });
   const COMANDOS = [['Ver tudo', 'tudo'], ['Todas as ligações', 'todas'], ['Exportar em texto', 'exportar'], ['Atalhos', 'ajuda'], ['Painel', 'painel'], ['Ir para frame', 'frame'], ['Copiar layout', 'copiar-layout'], ['Restaurar layout', 'restaurar-layout']];
@@ -735,7 +744,7 @@
   area.addEventListener('pointerdown', (e) => {
     arrastou = false;
     if (e.button !== 0) return;
-    cancelAnimationFrame(anima);
+    pararAnimacao();
     const f = frames.get(e.target.closest('[data-alca]')?.parentElement.dataset.id);
     arraste = { px: e.clientX, py: e.clientY, f, x: f ? f.x : vx, y: f ? f.y : vy };
   });
@@ -795,7 +804,7 @@
   function atalhos() { // só o que funciona agora
     const l = nos.has(sel) ? total(sel) : 0;
     const lista = [['Ctrl+K', 'comandos'], ['?', 'atalhos'], ['e', 'exportar'], ['↑ ↓ ← →', 'mover']];
-    if (sel && dentroDe(sel).length) lista.push(['Enter', 'entrar']);
+    if (sel ? dentroDe(sel).length : frames.size) lista.push(['Enter', 'entrar']);
     if (sel) lista.push(['Esc', 'sair']);
     lista.push(['g', 'ir para frame']);
     if (l) lista.push([l > 1 ? `1–${Math.min(9, l)}` : '1', 'seguir'], ['[ ]', 'prévia']);
@@ -820,7 +829,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const lista = nos.has(sel) ? ordenadas(sel) : [];
     if (SETAS[e.key]) { e.preventDefault(); teclar(vizinho(SETAS[e.key])); }
-    else if (k === 'enter') { if (!e.target.closest('button, a') && sel) teclar(dentroDe(sel)[0]); }
+    else if (k === 'enter') { if (!e.target.closest?.('button, a')) teclar(sel ? dentroDe(sel)[0] : frameNoCentro() ?? [...frames.keys()][0]); }
     else if (/^[1-9]$/.test(k)) { if (lista[k - 1]) seguir(lista[k - 1].outro); }
     else if ((k === '[' || k === ']') && lista.length) {
       previa = previa < 0 ? (k === ']' ? 0 : lista.length - 1) : (previa + (k === ']' ? 1 : -1) + lista.length) % lista.length;
@@ -840,7 +849,7 @@
   window.canvasDecisoes = {
     estado: () => ({ sel, x: vx, y: vy, z: vz, nivel: nivelAtual, previa, historia: historia.length }),
     linhas: () => linhas.map((l) => ({ ...l, cor: TIPOS[l.tipo].cor, traco: TIPOS[l.tipo].traco })),
-    posicoes, total, textoPuro, focar: enquadrarItem,
+    posicoes, focar: enquadrarItem,
     ir: (x, y, z) => { [vx, vy, vz] = [x, y, z]; ver(); },
   };
 })();

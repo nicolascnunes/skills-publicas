@@ -260,8 +260,8 @@ function lerSequencia(bloco, pagina) {
       if (!alvo) formato(arq, linha, '"%% nota:" precisa vir logo depois de uma mensagem ou de um ator');
       else (alvo.notas ??= []).push({ texto: m[1], n: linha });
     } else if (l.startsWith('%%')) continue;
-    else if ((m = l.match(/^(?:participant|actor)\s+(\w+(?:-\w+)*)(?:\s+as\s+(.+))?$/))) alvo = ator(m[1], m[2] ?? m[1]);
-    else if ((m = l.match(/^(\w+(?:-\w+)*)\s*(-->>|->>)\s*(\w+(?:-\w+)*)\s*:\s*(.+)$/))) {
+    else if ((m = l.match(/^(?:participant|actor)\s+([\p{L}\w]+(?:-[\p{L}\w]+)*)(?:\s+as\s+(.+))?$/u))) alvo = ator(m[1], m[2] ?? m[1]);
+    else if ((m = l.match(/^([\p{L}\w]+(?:-[\p{L}\w]+)*)\s*(-->>|->>)\s*([\p{L}\w]+(?:-[\p{L}\w]+)*)\s*:\s*(.+)$/u))) {
       ator(m[1]); ator(m[3]);
       alvo = { msg: true, n: ++n, de: m[1], para: m[3], retorno: m[2] === '-->>', texto: m[4], linha };
       passos.push(alvo);
@@ -337,7 +337,7 @@ const publico = (id) => (nos.get(id)?.interno ? undefined : nos.get(id));
 const ancora = (no, html, classe = '') => `<a class="ref${classe}" data-ref="${esc(no.id)}" href="#">${html}</a>`;
 
 function trecho(texto, linha) {
-  const re = /(`+)(.+?)\1|\[\[([^\]]+)\]\]|!?\[([^\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(https?:\/\/[^\s<>)]+[^\s<>).,;:])/g;
+  const re = /(`+)(.+?)\1|\[\[([^\]]+)\]\]|!?\[([^\]]*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)|\*\*([^]+?)\*\*|(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(https?:\/\/[^\s<>)]+[^\s<>).,;:])/g;
   let saida = '', fim = 0;
   for (const m of texto.matchAll(re)) {
     saida += esc(texto.slice(fim, m.index));
@@ -392,8 +392,7 @@ function blocos(linhas) {
       html += `<table><thead>${linha(linhas[i], 'th')}</thead><tbody>${linhas.slice(i + 2, f).map((l) => linha(l, 'td')).join('')}</tbody></table>`;
       i = f;
     } else if (ITEM.test(texto)) {
-      let f = i + 1;
-      while (f < linhas.length && (ITEM.test(linhas[f].texto) || /^\s+\S/.test(linhas[f].texto))) f++;
+      const f = fimDaLista(linhas, i);
       html += lista(linhas.slice(i, f));
       i = f;
     } else if (/^\s*>/.test(texto)) {
@@ -404,31 +403,53 @@ function blocos(linhas) {
     } else {
       let f = i + 1;
       while (linhas[f]?.texto.trim() && !cercaDe(linhas[f].texto) && !/^#{1,6}\s|^\s*>/.test(linhas[f].texto) && !ITEM.test(linhas[f].texto) && !ehSeparador(linhas[f + 1]?.texto)) f++;
-      // trecho() linha a linha perderia negrito que atravessa a quebra; a linha do erro é a da referência
-      const par = linhas.slice(i, f);
-      for (const l of par) for (const r of l.texto.replace(/(`+).+?\1/g, '').matchAll(/\[\[([^\]]+)\]\]/g)) if (!publico(r[1].trim())) referencia(contexto.arq, l.n, `referência inexistente: ${r[1].trim()}`);
-      const antes = errosReferencia.length;
-      html += `<p>${trecho(par.map((l) => l.texto.trim()).join('\n'), n)}</p>`;
-      errosReferencia.length = antes;
+      html += `<p>${paragrafo(linhas.slice(i, f))}</p>`;
       i = f;
     }
   }
   return html;
 }
-function lista(linhas) {
-  const [, recuo, marca] = linhas[0].texto.match(ITEM);
-  const tag = /\d/.test(marca) ? 'ol' : 'ul';
-  const itens = [];
-  for (const l of linhas) {
-    const m = l.texto.match(ITEM);
-    if (m && m[1].length <= recuo.length) itens.push({ texto: m[3], n: l.n, sub: [] });
-    else itens.at(-1).sub.push(l);
+// Junta as linhas para o negrito poder atravessar a quebra, mas aponta o erro na linha da referência.
+function paragrafo(linhas) {
+  for (const l of linhas) for (const r of l.texto.replace(/(`+).+?\1/g, '').matchAll(/\[\[([^\]]+)\]\]/g)) if (!publico(r[1].trim())) referencia(contexto.arq, l.n, `referência inexistente: ${r[1].trim()}`);
+  const antes = errosReferencia.length;
+  const html = trecho(linhas.map((l) => l.texto.trim()).join('\n'), linhas[0].n);
+  errosReferencia.length = antes;
+  return html;
+}
+const recuoDe = (l) => l.match(/^\s*/)[0].length;
+// A lista segue por itens do mesmo nível e por linhas recuadas, mesmo com linha em branco no meio.
+function fimDaLista(linhas, i) {
+  const recuo = recuoDe(linhas[i].texto), numerada = /\d/.test(linhas[i].texto.match(ITEM)[2]);
+  let f = i + 1, cerca = null, branco = false;
+  for (let j = i + 1; j < linhas.length; j++) {
+    const { texto } = linhas[j], c = cercaDe(texto);
+    if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(texto)) cerca = null; f = j + 1; continue; }
+    if (!texto.trim()) { branco = true; continue; }
+    const m = texto.match(ITEM), irmao = m && m[1].length <= recuo && /\d/.test(m[2]) === numerada;
+    if (!irmao && recuoDe(texto) <= recuo && (branco || m || c || /^#{1,6}\s|^\s*>/.test(texto))) break;
+    if (c) cerca = c;
+    branco = false;
+    f = j + 1;
   }
-  return `<${tag}>${itens.map((it) => {
-    const s = it.sub.findIndex((l) => ITEM.test(l.texto));
-    const continua = s < 0 ? it.sub : it.sub.slice(0, s);
-    return `<li>${[trecho(it.texto, it.n), ...continua.map((l) => trecho(l.texto.trim(), l.n))].join(' ')}${s < 0 ? '' : lista(it.sub.slice(s))}</li>`;
-  }).join('')}</${tag}>`;
+  return f;
+}
+function lista(linhas) {
+  const recuo = recuoDe(linhas[0].texto), itens = [];
+  let cerca = null;
+  for (const l of linhas) {
+    const c = cercaDe(l.texto), m = !cerca && l.texto.match(ITEM);
+    if (m && m[1].length <= recuo) itens.push([{ ...l, texto: m[3] }]);
+    else itens.at(-1).push(l);
+    if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(l.texto)) cerca = null; } else if (c) cerca = c;
+  }
+  const numero = linhas[0].texto.match(ITEM)[2].match(/\d+/)?.[0];
+  const corpo = itens.map(([primeira, ...resto]) => {
+    const menor = Math.min(...resto.filter((l) => l.texto.trim()).map((l) => recuoDe(l.texto)));
+    const html = blocos([primeira, ...resto.map((l) => ({ ...l, texto: l.texto.slice(menor) }))]);
+    return `<li>${html.replace(/^<p>([^]*?)<\/p>/, '$1')}</li>`;
+  }).join('');
+  return numero ? `<ol${numero === '1' ? '' : ` start="${Number(numero)}"`}>${corpo}</ol>` : `<ul>${corpo}</ul>`;
 }
 
 // Os diagramas criam nós (fluxo, mensagem) que outros textos citam. Por isso as páginas passam
@@ -494,8 +515,9 @@ pararSeHouver(errosReferencia, 2);
 
 const contem = (a, b) => { for (let n = nos.get(b); n; n = nos.get(n.pai)) if (n.id === a) return true; return false; };
 for (const { de, para } of mencoes) {
-  if (!de || contem(de, para) || contem(para, de) || pares.has(par(de, para))) continue;
-  pares.add(par(de, para));
+  const chave = `${de}\n${para}\nmenciona`;
+  if (!de || contem(de, para) || contem(para, de) || pares.has(par(de, para)) || vistas.has(chave)) continue;
+  vistas.add(chave);
   ligacoes.push({ de, para, tipo: 'menciona' });
 }
 

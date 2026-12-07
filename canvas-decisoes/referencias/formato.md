@@ -5,6 +5,7 @@ Vale para todos:
 - O título do item leva o ID, um ponto médio com espaços e o nome: `### D-13 · Nome`.
 - Logo abaixo vêm as linhas `chave: valor`, depois uma linha em branco e o texto em Markdown.
 - Um campo com várias referências separa por vírgula: `cobre: Customer.tax_id, pagina:kiwify`.
+- O título é texto simples: `[[...]]` e crases nele não viram ligação.
 - Não há texto solto fora de um item, só o título `# ...` do arquivo.
 
 ## IDs e referências
@@ -162,6 +163,8 @@ sequenceDiagram
 ````
 
 - Aceita `participant`, `actor`, `->>`, `-->>`, `alt`, `else`, `opt`, `loop`, `end` e `autonumber`.
+- O apelido do ator usa letras, números e hífen. Nome com espaço ou `::` vai depois de `as`:
+  `participant O as Billing::Order`.
 - `%% fluxo: id · Título` é obrigatório.
 - `%% id:` e `%% nota:` valem para a linha de cima. Só mensagem com `%% id:` pode ser citada.
 

@@ -75,6 +75,9 @@ test('C3: cada forma de referência quebrada sai 2 com arquivo:linha', () => {
     assert.equal(r.codigo, 2, `${nome}: ${r.err}`);
     assert.equal(r.err, `${onde} referência inexistente: ${ref}\n`, nome);
   }
+  const tipoErrado = gerar(doc({ ...MIN, 'criterios.md': MIN['criterios.md'].replace('@ana', 'Pedido') }));
+  assert.equal(tipoErrado.codigo, 2);
+  assert.equal(tipoErrado.err, 'criterios.md:4 referência a tabela onde se espera persona: Pedido\n');
   const varias = gerar(doc({ ...MIN, 'historico.md': MIN['historico.md'].replace('altera: Pedido', 'altera: X, Y').replace('Texto.', '[[Z]]') }));
   assert.deepEqual(varias.err.trim().split('\n').sort(), ['X', 'Y'].map((x) => `historico.md:3 referência inexistente: ${x}`).concat('historico.md:5 referência inexistente: Z'));
 });
@@ -102,9 +105,23 @@ test('C5: cada violação de formato sai 3 com arquivo:linha e o esperado', () =
     ['diagrama fora do subconjunto', 'paginas/prov.md', 'A->>B: oi', 'A-xB: oi', 'paginas/prov.md:10', 'use participant'],
     ['diagrama sem fluxo', 'paginas/prov.md', '  %% fluxo: ida · Ida\n', '', 'paginas/prov.md:7', '%% fluxo: nome · Título'],
     ['bloco sem end', 'paginas/prov.md', 'A->>B: oi', 'alt x\n  A->>B: oi', 'paginas/prov.md:7', 'sem "end"'],
+    ['campo repetido', 'decisoes.md', 'origem: doc', 'origem: doc\norigem: doc', 'decisoes.md:5', 'campo repetido "origem"'],
+    ['campo vazio', 'decisoes.md', 'origem: doc', 'origem:', 'decisoes.md:4', 'campo "origem" vazio'],
+    ['item fora de grupo', 'decisoes.md', '## Pedido\n', '', 'decisoes.md:2', 'fora de um grupo'],
+    ['título de persona', 'personas.md', '@ana · Ana', 'Ana', 'personas.md:1', '## @rafael · Rafael'],
+    ['texto fora de bloco', 'personas.md', '## @ana', 'solto\n\n## @ana', 'personas.md:1', 'texto fora de um item'],
+    ['título de tabela', 'modelo.md', '## Pedido · pedidos', '## Meu Pedido', 'modelo.md:1', '## Customer · billing_customers'],
+    ['%% id fora do lugar', 'paginas/prov.md', '  A->>B: oi\n  %% id: oi', '  %% id: oi\n  A->>B: oi', 'paginas/prov.md:10', 'logo depois de uma mensagem'],
+    ['%% nota fora do lugar', 'paginas/prov.md', '  A->>B: oi\n', '  %% nota: x\n  A->>B: oi\n', 'paginas/prov.md:10', 'de uma mensagem ou de um ator'],
+    ['erDiagram inválido', 'paginas/prov.md', 'Texto.\n', '```mermaid\nerDiagram\n  A {\n```\n', 'paginas/prov.md:7', 'A ||--o{ B : verbo'],
+    ['diagrama não suportado', 'paginas/prov.md', 'sequenceDiagram', 'flowchart TD', 'paginas/prov.md:7', 'esperado sequenceDiagram ou erDiagram'],
+    ['diagrama fora de paginas', 'decisoes.md', 'Texto.', '```mermaid\nerDiagram\n```', 'decisoes.md:6', 'só é aceito dentro de paginas/'],
+    ['bloco de código aberto', 'decisoes.md', 'Texto.', '```\nx', 'decisoes.md:6', 'sem fechamento'],
+    ['título de página', 'paginas/prov.md', '# Provedor\n', '', 'paginas/prov.md:1', '# Nome da página'],
+    ['nome de página', 'paginas/Minha_Pagina.md', null, '# X\ntipo: dominio\n', 'paginas/Minha_Pagina.md:1', 'minúsculas com hífen'],
     ['layout inválido', 'layout.json', null, '{"versao":1}', 'layout.json:1', 'Copiar layout'],
   ];
-  assert.equal(casos.length, 16);
+  assert.equal(casos.length, 30);
   for (const [nome, arq, de, para, onde, esperado] of casos) {
     const texto = de === null ? para : MIN[arq].replace(de, para);
     assert.notEqual(texto, MIN[arq], nome);
@@ -252,4 +269,26 @@ test('C76: o exemplo tem todos os tipos de item, de página e de ligação', () 
   for (const t of ['criterio', 'decisao', 'aberto', 'mudanca', 'persona', 'tabela', 'coluna', 'pagina', 'fluxo', 'mensagem']) assert.ok(d.nos.some((n) => n.tipo === t), t);
   assert.deepEqual([...new Set(d.nos.filter((n) => n.tipo === 'pagina').map((n) => n.tipoPagina))].sort(), ['dominio', 'integracao', 'interface', 'processo']);
   assert.equal(new Set(d.ligacoes.map((l) => l.tipo)).size, 7);
+});
+
+test('extra: ator com acento e apelido com as', () => {
+  const pasta = doc({ ...MIN, 'paginas/prov.md': MIN['paginas/prov.md'].replace('A->>B: oi', 'participant O as Billing::Order\n  Ação->>O: oi') });
+  const r = gerar(pasta);
+  assert.equal(r.codigo, 0, r.err);
+  assert.deepEqual(no(dados(pasta), 'fluxo:ida').sequencia.atores.map((a) => a.rotulo), ['Billing::Order', 'Ação']);
+});
+
+test('extra: os exemplos literais de formato.md são aceitos', () => {
+  const f = readFileSync(join(SKILL, 'referencias', 'formato.md'), 'utf8');
+  const bloco = (titulo, n = 0) => [...f.split(`\n## ${titulo}`)[1].split('\n## ')[0].matchAll(/^```\n([^]*?)^```$/gm)][n][1];
+  const seq = f.match(/````\n(```mermaid\nsequenceDiagram[^]*?```)\n````/)[1], er = f.match(/````\n(```mermaid\nerDiagram[^]*?```)\n````/)[1];
+  const tab = (id, cols) => `\n## ${id}\nestado: existente\n\n${TABELA}${cols.map((c) => `| ${c} | x | | |\n`).join('')}`;
+  const pasta = doc({
+    'doc.md': bloco('doc.md'), 'criterios.md': bloco('criterios.md'), 'personas.md': bloco('personas.md'), 'decisoes.md': bloco('decisoes.md'), 'em-aberto.md': bloco('decisoes.md', 1), 'historico.md': bloco('historico.md'),
+    'modelo.md': bloco('modelo.md') + tab('Account', ['id']) + tab('Order', ['provider_id']),
+    'paginas/kiwify.md': `${bloco('paginas/<slug>.md')}\n${seq}\n`, 'paginas/dominio.md': `# D\ntipo: dominio\n\n${er}\n`,
+    'paginas/reembolso.md': '# R\ntipo: processo\n\n```mermaid\nsequenceDiagram\n  %% fluxo: reembolso · R\n  A->>B: x\n```\n',
+  });
+  const r = gerar(pasta);
+  assert.equal(r.codigo, 0, r.err);
 });

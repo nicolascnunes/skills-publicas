@@ -237,7 +237,7 @@ def test_c25_pagina_mostra_o_tipo(t):
     assert {p: re.sub(r"\s+\d+ fluxos?$", "", titulo(p)) for p in esperado} == esperado
 
 
-def test_c26_markdown_das_paginas(t):
+def test_c26_markdown_das_paginas(abrir, t, tmp_path):
     p = t.p.locator('.frame[data-id="pagina:aurorapay"] .md')
     assert p.locator("h2").first.inner_text() == "Eventos e o que viram"
     assert p.locator("> p").first.inner_text().startswith("Provedor de pagamento fictício")
@@ -248,6 +248,14 @@ def test_c26_markdown_das_paginas(t):
     assert p.locator("td code").first.inner_text() == "cobranca_paga"
     assert p.locator('a[target="_blank"]').first.get_attribute("href") == "https://example.com/aurorapay/avisos"
     assert t.p.locator('.frame[data-id="pagina:reembolso"] ol li').count() == 3
+    md = "1. um\n\n2. dois\n\n   - sub\n\n     - neto\n\n3. tres\n   ```\n   a\n\n     b\n   ```\n\n**negrito que\ncruza** a linha\n\n4. quatro\n\n- a **b\n  c** d\n* e\n"
+    x = abrir(escrever(tmp_path, {"doc.md": "# M\n", "paginas/m.md": f"# M\ntipo: dominio\n\n{md}"})).p.locator(".md")
+    assert x.locator("> ol").count() == 2 and x.locator("> ol").first.locator("> li").count() == 3
+    assert x.locator("> ol > li > ul > li > ul > li").all_inner_texts() == ["neto"]
+    assert x.locator("> ol > li > pre code").text_content() == "a\n\n  b"
+    assert x.locator("> ol").nth(1).get_attribute("start") == "4"
+    assert x.locator("strong").all_text_contents() == ["negrito que\ncruza", "b\nc"]
+    assert x.locator("> ul > li").count() == 2 and "*" not in x.inner_text()
 
 
 def arrastar_frame(t, id_, dx, dy):
@@ -369,6 +377,11 @@ def test_c34_ate_30_ligacoes_uma_linha_por_ligacao(abrir, t, tmp_path):
     t.buscar("CA-01")
     estilo = {(l["tipo"], l["cor"], tuple(l["traco"])) for l in t.linhas}
     assert estilo == {("cobre", "#86f58f", ()), ("persona", "#b54cff", (2, 4)), ("menciona", "#c9d1de", (6, 4))}
+    # o que foi pintado, não a tabela de estilos
+    t.js("() => { window.tracos = {}; const C = CanvasRenderingContext2D.prototype, f = C.stroke; C.stroke = function (...a) { tracos[this.strokeStyle] = [...(tracos[this.strokeStyle] ?? []), this.getLineDash().join()]; return f.apply(this, a); }; dispatchEvent(new Event('resize')); }")
+    t.p.wait_for_function("Object.keys(tracos).length === 3")
+    pintados = t.js("tracos")
+    assert pintados["#86f58f"][0] == "" and pintados["#b54cff"][0] == "2,4" and pintados["#c9d1de"][0] == "6,4"
     legenda = t.js("[...document.querySelectorAll('#legenda div')].map(d => [d.textContent, getComputedStyle(d.firstChild).borderTopColor, getComputedStyle(d.firstChild).borderTopStyle])")
     assert ["critério cobre", "rgb(134, 245, 143)", "solid"] in legenda
     assert ["persona do critério", "rgb(181, 76, 255)", "dotted"] in legenda
@@ -426,6 +439,9 @@ def test_c39_painel_com_texto_e_ligacoes_numeradas(t):
     assert t.p.locator(".passo > span:first-child").all_inner_texts() == ["Dado", "Quando", "Então"]
     assert "recebe a hora do aviso" in t.painel()
     assert t.secoes() == ["cobre · 3", "persona · 1", "menciona · 1"]
+    t.buscar("@bia")
+    assert t.secoes() == ["envolve · 2", "critérios desta persona · 3"]
+    t.buscar("CA-01")
     assert t.p.locator("#conteudo .item > em").all_inner_texts() == ["1", "2", "3", "4", "5"]
     especies = {"D-01": "decisão", "A-01": "em aberto", "M-01": "mudança", "@bia": "persona", "Matricula": "tabela", "Matricula.status": "coluna", "pagina:reembolso": "página", "fluxo:pedido-reembolso": "fluxo", "fluxo:pedido-reembolso#cancela": "mensagem do fluxo"}
     for id_, nome in especies.items():
@@ -459,6 +475,14 @@ def test_c42_selo_conta_abertos_registrados_e_que_citam(abrir, t, tmp_path):
     assert tela.el("Outra").locator(".selo").inner_text() == "1"
     assert tela.el("Alvo").locator(".selo").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(244, 217, 91)"
     assert t.p.locator('.frame[data-id="pagina:reembolso"] > header .selo').inner_text() == "1"
+
+
+def test_c42_aberto_apenas_citado_pelo_componente_nao_conta(abrir, tmp_path):
+    base = {"doc.md": "# S\n", "modelo.md": f"## Alvo · a\nestado: nova\n\n{TABELA}| id | int | PK | |\n"}
+    so_cita = abrir(escrever(tmp_path / "a", {**base, "em-aberto.md": "## Alvo\n\n### A-01 · X\nstatus: aberto\n\nT.\n", "paginas/p.md": "# P\ntipo: dominio\n\nVer [[A-01]].\n"}))
+    assert so_cita.p.locator('.frame[data-id="pagina:p"] .selo').count() == 0
+    os_dois = abrir(escrever(tmp_path / "b", {**base, "em-aberto.md": "## Alvo\n\n### A-01 · X\nstatus: aberto\n\nVer [[pagina:p]].\n", "paginas/p.md": "# P\ntipo: dominio\n\nVer [[A-01]].\n"}))
+    assert os_dois.p.locator('.frame[data-id="pagina:p"] .selo').inner_text() == "1"
 
 
 def test_c43_depois_e_fechado_nao_geram_selo(abrir, tmp_path):
@@ -555,7 +579,9 @@ def test_c50_mensagem_e_balao_abrem_o_painel(t):
     assert t.p.locator("#conteudo .sub").first.inner_text() == "AvisosController → Cobranca · Pagamento aprovado"
     assert "descarta a repetição" in t.painel()
     assert t.secoes()[0] == "critérios que cobrem · 1" and "CA-02" in t.p.locator("#conteudo .item").first.inner_text()
-    t.tecla("Escape", "Escape", "Escape")
+    t.p.locator("#conteudo .sub a.ref").click()
+    assert t.estado["sel"] == "fluxo:pagamento-aprovado"
+    t.tecla("s")
     t.focar(id_)
     t.p.locator(f'.msg[data-id="{id_}"] .balao').click()
     assert t.estado["sel"] == id_
@@ -625,6 +651,15 @@ def test_c55_setas_movem_para_o_vizinho(t):
     assert t.estado["sel"] == "CA-04"
 
 
+def test_c56_enter_sem_selecao_entra_no_frame_do_centro(t):
+    t.focar("frame:decisoes")
+    assert t.trilha() == ["Matrícula", "Decisões"]
+    t.tecla("Enter")
+    assert t.estado["sel"] == "frame:decisoes"
+    t.tecla("Enter")
+    assert t.estado["sel"] == "D-01"
+
+
 def test_c56_enter_entra_um_nivel(t):
     t.buscar("Matricula")
     t.tecla("Escape")
@@ -691,6 +726,24 @@ def test_c60_alt_esquerda_volta_sem_sair_da_pagina(t, url):
     assert t.p.url == url
 
 
+def test_c60_volta_ao_destino_mesmo_no_meio_da_animacao(chrome, abrir, url):
+    t = abrir(url, ctx=chrome.new_context(viewport={"width": 1440, "height": 810}, reduced_motion="no-preference"))
+    t.buscar("CA-01")
+    t.p.wait_for_timeout(500)
+    a = t.estado
+    t.tecla("s")
+    t.p.wait_for_timeout(500)
+    t.js("() => { for (const k of ['Enter']) dispatchEvent(new KeyboardEvent('keydown', { key: k })); }")
+    t.tecla("s")
+    t.p.wait_for_timeout(500)
+    t.buscar("CA-01")
+    t.js("() => dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))")
+    t.tecla("Alt+ArrowLeft")
+    t.p.wait_for_timeout(500)
+    b = t.estado
+    assert b["sel"] == "CA-01" and b["z"] == pytest.approx(a["z"]) and (b["x"], b["y"]) == pytest.approx((a["x"], a["y"]), abs=1)
+
+
 def test_c61_g_vai_para_o_frame(t):
     t.tecla("g")
     assert t.p.locator("#resultados .item").count() == 11
@@ -733,7 +786,7 @@ def test_c65_atalhos_de_uma_tecla_nao_disparam_em_campo(t):
 def test_c66_barra_mostra_so_o_que_funciona(t):
     barra = lambda: [re.sub(r"\s+", " ", x).strip() for x in t.p.locator("#atalhos > span").all_inner_texts()]
     base = ["Ctrl+K comandos", "? atalhos", "e exportar", "↑ ↓ ← → mover"]
-    assert barra() == [*base, "g ir para frame"]
+    assert barra() == [*base, "Enter entrar", "g ir para frame"]
     t.buscar("CA-01")
     assert barra() == [*base, "Esc sair", "g ir para frame", "1–5 seguir", "[ ] prévia", "Alt+← voltar", "z enquadrar"]
     t.buscar("Matricula")
@@ -754,6 +807,8 @@ def test_c67_busca_por_id_titulo_texto_e_comando(t):
     assert achar("matrícula existe") == ["D-01 Matrícula existe antes do pagamento"]
     assert achar("nao muda o que ja foi combinado") == ["D-02 Preço é copiado para a matrícula"]
     assert "Ver tudo" in achar("ver tudo")
+    assert achar("a matrícula fica ativa") == ["CA-01 Pagamento aprovado ativa a matrícula"]
+    assert achar("diminui quando o rascunho") == ["Domínio: ADR: vaga reservada no rascunho"]
 
 
 def test_c68_busca_vazia(t):
@@ -791,7 +846,7 @@ def test_c71_exportacao_copia_e_baixa(abrir, url):
     t.tecla("e")
     md = t.p.locator("#dialogo textarea").input_value()
     t.p.get_by_role("button", name="Copiar", exact=True).click()
-    t.p.get_by_text("copiado").wait_for()
+    t.p.get_by_text("Exportar a seleção: copiado", exact=True).wait_for()
     assert t.js("navigator.clipboard.readText()").replace("\r\n", "\n") == md
     with t.p.expect_download() as d:
         t.p.get_by_role("button", name="Baixar .md").click()
@@ -883,6 +938,28 @@ def test_c84_ordem_dos_comandos_e_da_legenda(t):
     xs = [b.bounding_box()["x"] for b in t.p.locator("#comandos button").all()]
     assert xs == sorted(xs)
     assert t.p.locator("#legenda div").all_inner_texts() == ["registrado em", "menciona", "critério cobre", "fluxo ou persona envolve", "persona do critério", "mudança alterou", "chave estrangeira"]
+
+
+def test_c84_cada_comando_faz_o_que_diz(t):
+    b = lambda n: t.p.locator("#comandos button").nth(n)
+    for n, nome in ((0, "Comandos"), (1, "Atalhos"), (2, "Exportar o doc inteiro")):
+        b(n).click()
+        assert t.p.locator("#dialogo").get_attribute("aria-label") == nome
+        t.tecla("Escape")
+    b(3).click()
+    assert b(3).get_attribute("aria-pressed") == "true" and len(t.linhas) == 67
+    inicio = t.estado
+    b(5).click()
+    assert t.estado["z"] == pytest.approx(inicio["z"] * 1.3)
+    b(4).click()
+    b(4).click()
+    assert t.estado["z"] == pytest.approx(inicio["z"] / 1.3)
+    b(6).click()
+    assert [t.estado[k] for k in "xyz"] == pytest.approx([inicio[k] for k in "xyz"])
+    b(7).click()
+    assert t.p.locator("#painel").is_visible()
+    b(7).click()
+    assert not t.p.locator("#painel").is_visible()
 
 
 def test_c85_titulo_e_modulo_no_topo(abrir, t, tmp_path):
