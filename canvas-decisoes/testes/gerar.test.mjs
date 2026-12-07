@@ -124,9 +124,10 @@ test('C5: cada violação de formato sai 3 com arquivo:linha e o esperado', () =
     ['bloco de código aberto', 'decisoes.md', 'Texto.', '```\nx', 'decisoes.md:6', 'sem fechamento'],
     ['título de página', 'paginas/prov.md', '# Provedor\n', '', 'paginas/prov.md:1', '# Nome da página'],
     ['nome de página', 'paginas/Minha_Pagina.md', null, '# X\ntipo: dominio\n', 'paginas/Minha_Pagina.md:1', 'minúsculas com hífen'],
+    ['diagrama em citação', 'paginas/prov.md', 'Texto.', '> ```mermaid\n> erDiagram\n> ```', 'paginas/prov.md:5', 'numa linha só dele'],
     ['layout inválido', 'layout.json', null, '{"versao":1}', 'layout.json:1', 'Copiar layout'],
   ];
-  assert.equal(casos.length, 30);
+  assert.equal(casos.length, 31);
   for (const [nome, arq, de, para, onde, esperado] of casos) {
     const texto = de === null ? para : MIN[arq].replace(de, para);
     assert.notEqual(texto, MIN[arq], nome);
@@ -179,6 +180,19 @@ test('C8: crase igual a um ID cria a ligação menciona', () => {
   const pasta = doc({ ...MIN, 'decisoes.md': MIN['decisoes.md'].replace('Texto.', 'Usa `Pedido.total`.') });
   gerar(pasta);
   assert.deepEqual(dados(pasta).ligacoes.filter((l) => l.tipo === 'menciona'), [{ de: 'D-01', para: 'Pedido.total', tipo: 'menciona' }]);
+});
+
+test('C8: bloco de código aberto na linha do item não esconde o que vem depois', () => {
+  const lista = '- ```\n  cod\n  ```\n';
+  const pasta = doc({ ...MIN,
+    'decisoes.md': `## Pedido\n\n### D-01 · Um\norigem: doc\n\n${lista}\n### D-02 · Dois\norigem: doc\n\nUsa \`fluxo:ida\`.\n`,
+    'paginas/prov.md': MIN['paginas/prov.md'].replace('Texto.', lista) });
+  const r = gerar(pasta);
+  assert.equal(r.codigo, 0, r.err);
+  const d = dados(pasta);
+  assert.deepEqual(d.nos.filter((n) => n.tipo === 'decisao').map((n) => n.id), ['D-01', 'D-02']);
+  assert.equal(no(d, 'D-01').html, '<ul><li><pre><code>cod</code></pre></li></ul>');
+  assert.ok(d.ligacoes.some((l) => l.de === 'D-02' && l.para === 'fluxo:ida' && l.tipo === 'menciona'));
 });
 
 test('C9: crase sem ID correspondente é código, sem erro', () => {

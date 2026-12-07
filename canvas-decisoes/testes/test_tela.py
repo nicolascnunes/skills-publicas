@@ -256,16 +256,16 @@ def test_c26_markdown_das_paginas(abrir, t, tmp_path):
     assert p.locator("td code").first.inner_text() == "cobranca_paga"
     assert p.locator('a[target="_blank"]').first.get_attribute("href") == "https://example.com/aurorapay/avisos"
     assert t.p.locator('.frame[data-id="pagina:reembolso"] ol li').count() == 3
-    md = "1. um\n\n2. dois\n\n   - sub\n\n     - neto\n\n3. tres\n   ```\n   a\n\n     b\n   ```\n\n**negrito que\ncruza** a linha\n\n4. quatro\n\n- a **b\n  c** d\n* e\n- ```\n  - cod\n\n  fim\n  ```\n\nDepois.\n"
+    md = "1. um\n\n2. dois\n\n   - sub\n\n     - neto\n\n3. tres\n   ```\n   a\n\n     b\n   ```\n\n**negrito que\ncruza** a linha\n\n4. quatro\n\n- a **b\n  c** d\n* e\n- ```\n  - cod\n\n  fim\n  ```\n\nDepois.\n\n- ```\n  x\n\n  y\n  ```\n\nFim.\n"
     x = abrir(escrever(tmp_path, {"doc.md": "# M\n", "paginas/m.md": f"# M\ntipo: dominio\n\n{md}"})).p.locator(".md")
     assert x.locator("> ol").count() == 2 and x.locator("> ol").first.locator("> li").count() == 3
     assert x.locator("> ol > li > ul > li > ul > li").all_inner_texts() == ["neto"]
     assert x.locator("> ol > li > pre code").text_content() == "a\n\n  b"
     assert x.locator("> ol").nth(1).get_attribute("start") == "4"
     assert x.locator("strong").all_text_contents() == ["negrito que\ncruza", "b\nc"]
-    assert x.locator("> ul > li").count() == 3 and "*" not in x.inner_text()
-    assert x.locator("> ul > li > pre code").text_content() == "- cod\n\nfim"
-    assert x.locator("> p").last.inner_text() == "Depois."
+    assert [u.locator("> li").count() for u in x.locator("> ul").all()] == [3, 1] and "*" not in x.inner_text()
+    assert x.locator("> ul > li > pre code").all_text_contents() == ["- cod\n\nfim", "x\n\ny"]
+    assert x.locator("> p").all_inner_texts()[-2:] == ["Depois.", "Fim."]
 
 
 def arrastar_frame(t, id_, dx, dy):

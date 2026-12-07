@@ -47,16 +47,19 @@ function criar(no) {
 // ---------- leitura ----------
 const ler = (nome) => readFileSync(join(pasta, nome), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 const cercaDe = (l) => l.match(/^\s*(`{3,}|~{3,})/)?.[1];
+// Único lugar que decide se uma linha está dentro de bloco de código. Recebe a cerca aberta (ou null)
+// e devolve a que vale depois da linha. O bloco também pode abrir na linha de um item de lista.
+const fecha = (l, cerca) => !!cercaDe(l)?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(l);
+const andarCerca = (cerca, l) => (cerca ? (fecha(l, cerca) ? null : cerca) : cercaDe(l.replace(/^\s*(?:(?:[-*+]|\d+[.)])\s+)+/, '')) ?? null);
 
 // Divide as linhas em seções nos títulos dos níveis pedidos, ignorando blocos de código.
 function secoes(linhas, niveis) {
   const lista = [{ nivel: 0, titulo: '', linha: 1, corpo: [] }];
   let cerca = null;
   linhas.forEach((texto, i) => {
-    const c = cercaDe(texto);
-    if (c && !cerca) cerca = c;
-    else if (c && c[0] === cerca[0] && c.length >= cerca.length && /^\s*[`~]+\s*$/.test(texto)) cerca = null;
-    const t = !cerca && !c && texto.match(/^(#{1,6})\s+(.*?)\s*$/);
+    const antes = cerca;
+    cerca = andarCerca(cerca, texto);
+    const t = !antes && !cerca && texto.match(/^(#{1,6})\s+(.*?)\s*$/);
     if (t && niveis.includes(t[1].length)) lista.push({ nivel: t[1].length, titulo: t[2], linha: i + 1, corpo: [] });
     else lista.at(-1).corpo.push({ texto, n: i + 1 });
   });
@@ -333,6 +336,7 @@ if (existsSync(join(pasta, 'layout.json'))) {
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 const mencoes = []; // { de, para }
 let contexto = null; // nó dono do texto sendo renderizado
+let renderizando = false; // os diagramas são lidos antes, ver abaixo
 const publico = (id) => (nos.get(id)?.interno ? undefined : nos.get(id));
 const ancora = (no, html, classe = '') => `<a class="ref${classe}" data-ref="${esc(no.id)}" href="#">${html}</a>`;
 
@@ -371,11 +375,12 @@ function blocos(linhas) {
     const cerca = cercaDe(texto);
     if (cerca) {
       let f = i + 1;
-      while (f < linhas.length && !(cercaDe(linhas[f].texto)?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(linhas[f].texto))) f++;
+      while (f < linhas.length && !fecha(linhas[f].texto, cerca)) f++;
       if (f === linhas.length) formato(contexto.arq, n, 'bloco de código sem fechamento');
       const dentro = linhas.slice(i + 1, f);
       const tipo = texto.trim().slice(cerca.length).trim() === 'mermaid' ? dentro.find((l) => l.texto.trim())?.texto.trim() : null;
       if (tipo === null) html += `<pre><code>${esc(dentro.map((l) => l.texto).join('\n'))}</code></pre>`;
+      else if (renderizando && contexto.tipo === 'pagina') formato(contexto.arq, n, 'o diagrama precisa começar numa linha só dele, fora de citação');
       else if (contexto.tipo !== 'pagina') formato(contexto.arq, n, 'diagrama só é aceito dentro de paginas/');
       else if (tipo === 'sequenceDiagram') html += lerSequencia(dentro.slice(dentro.findIndex((l) => l.texto.trim())), contexto);
       else if (tipo === 'erDiagram') html += lerEr(dentro.slice(dentro.findIndex((l) => l.texto.trim())), contexto);
@@ -426,14 +431,14 @@ const recuoDe = (l) => l.match(/^\s*/)[0].length;
 // A lista segue por itens do mesmo nível e por linhas recuadas, mesmo com linha em branco no meio.
 function fimDaLista(linhas, i) {
   const recuo = recuoDe(linhas[i].texto), numerada = /\d/.test(linhas[i].texto.match(ITEM)[2]);
-  let f = i + 1, cerca = cercaDe(linhas[i].texto.match(ITEM)[3]), branco = false; // a cerca pode abrir na linha do item
+  let f = i + 1, cerca = andarCerca(null, linhas[i].texto), branco = false;
   for (let j = i + 1; j < linhas.length; j++) {
-    const { texto } = linhas[j], c = cercaDe(texto);
-    if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(texto)) cerca = null; f = j + 1; continue; }
+    const { texto } = linhas[j];
+    if (cerca) { cerca = andarCerca(cerca, texto); f = j + 1; continue; }
     if (!texto.trim()) { branco = true; continue; }
     const m = texto.match(ITEM), irmao = m && m[1].length <= recuo && /\d/.test(m[2]) === numerada;
-    if (!irmao && recuoDe(texto) <= recuo && (branco || m || c || /^#{1,6}\s|^\s*>/.test(texto))) break;
-    cerca = c ?? cercaDe(m?.[3] ?? '') ?? null;
+    if (!irmao && recuoDe(texto) <= recuo && (branco || m || cercaDe(texto) || /^#{1,6}\s|^\s*>/.test(texto))) break;
+    cerca = andarCerca(null, texto);
     branco = false;
     f = j + 1;
   }
@@ -443,10 +448,10 @@ function lista(linhas) {
   const recuo = recuoDe(linhas[0].texto), itens = [];
   let cerca = null;
   for (const l of linhas) {
-    const m = !cerca && l.texto.match(ITEM), c = cercaDe(m ? m[3] : l.texto);
+    const m = !cerca && l.texto.match(ITEM);
     if (m && m[1].length <= recuo) itens.push([{ ...l, texto: m[3] }]);
     else itens.at(-1).push(l);
-    if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(l.texto)) cerca = null; } else if (c) cerca = c;
+    cerca = andarCerca(cerca, l.texto);
   }
   const numero = linhas[0].texto.match(ITEM)[2].match(/\d+/)?.[0];
   const corpo = itens.map(([primeira, ...resto]) => {
@@ -463,10 +468,10 @@ for (const pagina of [...nos.values()].filter((n) => n.tipo === 'pagina')) {
   const saida = [];
   for (let i = 0; i < pagina.corpo.length; i++) {
     const l = pagina.corpo[i];
-    const cerca = cercaDe(l.texto);
+    const cerca = andarCerca(null, l.texto);
     if (!cerca) { saida.push(l); continue; }
     let f = i + 1;
-    while (f < pagina.corpo.length && !(cercaDe(pagina.corpo[f].texto)?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(pagina.corpo[f].texto))) f++;
+    while (f < pagina.corpo.length && !fecha(pagina.corpo[f].texto, cerca)) f++;
     const bloco = pagina.corpo.slice(i, f + 1);
     if (l.texto.trim().slice(cerca.length).trim() === 'mermaid') {
       contexto = pagina;
@@ -495,6 +500,7 @@ function renderizar(no) {
   }
   for (const p of no.passos ?? []) { p.html = trecho(p.texto, p.n); delete p.texto; delete p.n; }
 }
+renderizando = true;
 for (const no of nos.values()) renderizar(no);
 contexto = { id: '', arq: 'doc.md', tipo: 'doc' };
 doc.html = blocos(doc.descricao);
