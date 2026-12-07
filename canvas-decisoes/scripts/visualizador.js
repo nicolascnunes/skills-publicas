@@ -694,7 +694,12 @@
     d.innerHTML = html.replace(/<\/?(p|li|ul|ol|h\d|tr|td|th|pre|div|blockquote)\b/g, ' $&');
     return d.textContent.replace(/\s+/g, ' ');
   }
-  const visivel = memo((id) => { const n = nos.get(id); return normal(`${n.id} ${n.titulo} ${n.papel ?? ''} ${n.fisico ?? ''} ${(n.passos ?? []).map((p) => `${p.passo} ${textoPuro(p.html)}`).join(' ')} ${textoPuro(n.html ?? '')}`); });
+  function textoDiagramas(n) {
+    const seq = n.sequencia ? [...n.sequencia.atores, ...n.sequencia.passos].map((p) => p.rotulo ?? p.texto ?? '') : [];
+    const er = (n.ers ?? []).flat().map((r) => `${r.de} ${r.verbo} ${r.para}`);
+    return [...seq, ...er, ...(filhos.get(n.id) ?? []).map((f) => textoDiagramas(nos.get(f)))].join(' ');
+  }
+  const visivel = memo((id) => { const n = nos.get(id); return normal(`${n.id} ${n.titulo} ${n.papel ?? ''} ${n.fisico ?? ''} ${(n.passos ?? []).map((p) => `${p.passo} ${textoPuro(p.html)}`).join(' ')} ${textoPuro(n.html ?? '')} ${textoDiagramas(n)}`); });
   const opcaoItem = (n) => ({ id: normal(n.id), nome: nomeItem(n.id), extra: n.tipo === 'pagina' ? PAGINA[n.tipoPagina] : NOME[n.tipo], cor: COR[n.tipo], chave: normal(`${n.id} ${n.titulo}`), texto: visivel(n.id), ir: () => seguir(n.id) });
   const opcaoFrame = (f) => ({ id: normal(f.titulo), nome: esc(f.titulo), extra: f.contagem, cor: '#3b5bfd', chave: normal(f.titulo), texto: normal(f.titulo), ir: () => seguir(f.id) });
   const opcaoComando = ([nome, c]) => ({ id: normal(nome), nome, extra: 'Comando', cor: '#93a0b8', chave: normal(nome), texto: normal(nome), ir: () => ACOES[c]() });

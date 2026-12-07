@@ -75,6 +75,11 @@ test('C3: cada forma de referência quebrada sai 2 com arquivo:linha', () => {
     assert.equal(r.codigo, 2, `${nome}: ${r.err}`);
     assert.equal(r.err, `${onde} referência inexistente: ${ref}\n`, nome);
   }
+  for (const antes of ['Ver', '- Ver']) { // referência partida em duas linhas, em parágrafo e em lista
+    const r = gerar(doc({ ...MIN, 'decisoes.md': MIN['decisoes.md'].replace('Texto.', `um\n\n${antes} isto e\n  [[Fronteira com\n  o resto]] antes.`) }));
+    assert.equal(r.codigo, 2);
+    assert.equal(r.err, 'decisoes.md:9 referência inexistente: Fronteira com o resto\n');
+  }
   const tipoErrado = gerar(doc({ ...MIN, 'criterios.md': MIN['criterios.md'].replace('@ana', 'Pedido') }));
   assert.equal(tipoErrado.codigo, 2);
   assert.equal(tipoErrado.err, 'criterios.md:4 referência a tabela onde se espera persona: Pedido\n');

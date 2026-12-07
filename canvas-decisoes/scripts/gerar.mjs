@@ -411,9 +411,14 @@ function blocos(linhas) {
 }
 // Junta as linhas para o negrito poder atravessar a quebra, mas aponta o erro na linha da referência.
 function paragrafo(linhas) {
-  for (const l of linhas) for (const r of l.texto.replace(/(`+).+?\1/g, '').matchAll(/\[\[([^\]]+)\]\]/g)) if (!publico(r[1].trim())) referencia(contexto.arq, l.n, `referência inexistente: ${r[1].trim()}`);
+  const texto = linhas.map((l) => l.texto.trim()).join('\n');
+  const semCodigo = texto.replace(/(`+).+?\1/g, (c) => ' '.repeat(c.length));
+  for (const r of semCodigo.matchAll(/\[\[([^\]]+)\]\]/g)) {
+    const ref = r[1].trim().replace(/\s+/g, ' ');
+    if (!publico(ref)) referencia(contexto.arq, linhas[semCodigo.slice(0, r.index).split('\n').length - 1].n, `referência inexistente: ${ref}`);
+  }
   const antes = errosReferencia.length;
-  const html = trecho(linhas.map((l) => l.texto.trim()).join('\n'), linhas[0].n);
+  const html = trecho(texto, linhas[0].n);
   errosReferencia.length = antes;
   return html;
 }
@@ -421,14 +426,14 @@ const recuoDe = (l) => l.match(/^\s*/)[0].length;
 // A lista segue por itens do mesmo nível e por linhas recuadas, mesmo com linha em branco no meio.
 function fimDaLista(linhas, i) {
   const recuo = recuoDe(linhas[i].texto), numerada = /\d/.test(linhas[i].texto.match(ITEM)[2]);
-  let f = i + 1, cerca = null, branco = false;
+  let f = i + 1, cerca = cercaDe(linhas[i].texto.match(ITEM)[3]), branco = false; // a cerca pode abrir na linha do item
   for (let j = i + 1; j < linhas.length; j++) {
     const { texto } = linhas[j], c = cercaDe(texto);
     if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(texto)) cerca = null; f = j + 1; continue; }
     if (!texto.trim()) { branco = true; continue; }
     const m = texto.match(ITEM), irmao = m && m[1].length <= recuo && /\d/.test(m[2]) === numerada;
     if (!irmao && recuoDe(texto) <= recuo && (branco || m || c || /^#{1,6}\s|^\s*>/.test(texto))) break;
-    if (c) cerca = c;
+    cerca = c ?? cercaDe(m?.[3] ?? '') ?? null;
     branco = false;
     f = j + 1;
   }
@@ -438,7 +443,7 @@ function lista(linhas) {
   const recuo = recuoDe(linhas[0].texto), itens = [];
   let cerca = null;
   for (const l of linhas) {
-    const c = cercaDe(l.texto), m = !cerca && l.texto.match(ITEM);
+    const m = !cerca && l.texto.match(ITEM), c = cercaDe(m ? m[3] : l.texto);
     if (m && m[1].length <= recuo) itens.push([{ ...l, texto: m[3] }]);
     else itens.at(-1).push(l);
     if (cerca) { if (c?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(l.texto)) cerca = null; } else if (c) cerca = c;

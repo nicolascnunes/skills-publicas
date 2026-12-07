@@ -62,6 +62,14 @@ class Tela:
     def linhas(self):
         return self.js("canvasDecisoes.linhas()")
 
+    def esperar(self, condicao):
+        # wait_for_function usa eval a partir da segunda tentativa, e a CSP da página bloqueia
+        for _ in range(100):
+            if condicao():
+                return
+            self.p.wait_for_timeout(20)
+        raise AssertionError("condição não atingida em 2 s")
+
     def buscar(self, texto):
         self.p.keyboard.press("Control+k")
         self.p.keyboard.type(texto)
@@ -182,11 +190,11 @@ def test_c20_roda_mantem_o_ponto_sob_o_cursor(t):
     antes, z = mundo(), t.estado["z"]
     t.p.mouse.move(700, 400)
     t.p.mouse.wheel(0, -100)
-    t.p.wait_for_function("z => canvasDecisoes.estado().z > z", arg=z)
+    t.esperar(lambda: t.estado["z"] > z)
     assert mundo() == pytest.approx(antes, abs=0.5)
     z = t.estado["z"]
     t.p.mouse.wheel(0, 100)
-    t.p.wait_for_function("z => canvasDecisoes.estado().z < z", arg=z)
+    t.esperar(lambda: t.estado["z"] < z)
 
 
 def test_c21_arrastar_o_fundo_move_o_mapa(t):
@@ -248,14 +256,16 @@ def test_c26_markdown_das_paginas(abrir, t, tmp_path):
     assert p.locator("td code").first.inner_text() == "cobranca_paga"
     assert p.locator('a[target="_blank"]').first.get_attribute("href") == "https://example.com/aurorapay/avisos"
     assert t.p.locator('.frame[data-id="pagina:reembolso"] ol li').count() == 3
-    md = "1. um\n\n2. dois\n\n   - sub\n\n     - neto\n\n3. tres\n   ```\n   a\n\n     b\n   ```\n\n**negrito que\ncruza** a linha\n\n4. quatro\n\n- a **b\n  c** d\n* e\n"
+    md = "1. um\n\n2. dois\n\n   - sub\n\n     - neto\n\n3. tres\n   ```\n   a\n\n     b\n   ```\n\n**negrito que\ncruza** a linha\n\n4. quatro\n\n- a **b\n  c** d\n* e\n- ```\n  - cod\n\n  fim\n  ```\n\nDepois.\n"
     x = abrir(escrever(tmp_path, {"doc.md": "# M\n", "paginas/m.md": f"# M\ntipo: dominio\n\n{md}"})).p.locator(".md")
     assert x.locator("> ol").count() == 2 and x.locator("> ol").first.locator("> li").count() == 3
     assert x.locator("> ol > li > ul > li > ul > li").all_inner_texts() == ["neto"]
     assert x.locator("> ol > li > pre code").text_content() == "a\n\n  b"
     assert x.locator("> ol").nth(1).get_attribute("start") == "4"
     assert x.locator("strong").all_text_contents() == ["negrito que\ncruza", "b\nc"]
-    assert x.locator("> ul > li").count() == 2 and "*" not in x.inner_text()
+    assert x.locator("> ul > li").count() == 3 and "*" not in x.inner_text()
+    assert x.locator("> ul > li > pre code").text_content() == "- cod\n\nfim"
+    assert x.locator("> p").last.inner_text() == "Depois."
 
 
 def arrastar_frame(t, id_, dx, dy):
@@ -379,7 +389,7 @@ def test_c34_ate_30_ligacoes_uma_linha_por_ligacao(abrir, t, tmp_path):
     assert estilo == {("cobre", "#86f58f", ()), ("persona", "#b54cff", (2, 4)), ("menciona", "#c9d1de", (6, 4))}
     # o que foi pintado, não a tabela de estilos
     t.js("() => { window.tracos = {}; const C = CanvasRenderingContext2D.prototype, f = C.stroke; C.stroke = function (...a) { tracos[this.strokeStyle] = [...(tracos[this.strokeStyle] ?? []), this.getLineDash().join()]; return f.apply(this, a); }; dispatchEvent(new Event('resize')); }")
-    t.p.wait_for_function("Object.keys(tracos).length === 3")
+    t.esperar(lambda: len(t.js("tracos")) == 3)
     pintados = t.js("tracos")
     assert pintados["#86f58f"][0] == "" and pintados["#b54cff"][0] == "2,4" and pintados["#c9d1de"][0] == "6,4"
     legenda = t.js("[...document.querySelectorAll('#legenda div')].map(d => [d.textContent, getComputedStyle(d.firstChild).borderTopColor, getComputedStyle(d.firstChild).borderTopStyle])")
@@ -792,8 +802,8 @@ def test_c66_barra_mostra_so_o_que_funciona(t):
     assert barra() == [*base, "Esc sair", "g ir para frame", "Alt+← voltar", "z enquadrar"]
 
 
-def test_c67_busca_por_id_titulo_texto_e_comando(t):
-    def achar(texto):
+def test_c67_busca_por_id_titulo_texto_e_comando(abrir, t, tmp_path):
+    def achar(texto, t=t):
         t.tecla("Control+k")
         t.p.locator("#dialogo input").fill(texto)
         r = t.p.locator("#resultados .item > span").all_inner_texts()
@@ -806,6 +816,10 @@ def test_c67_busca_por_id_titulo_texto_e_comando(t):
     assert "Ver tudo" in achar("ver tudo")
     assert achar("a matrícula fica ativa") == ["CA-01 Pagamento aprovado ativa a matrícula"]
     assert achar("diminui quando o rascunho") == ["Domínio: ADR: vaga reservada no rascunho"]
+    assert "Integração: AuroraPay" in achar("AvisosController") and "Fluxo: Pagamento aprovado" in achar("assinatura inválida")
+    assert "Domínio: Visão do domínio" in achar("pode ter")
+    quebrado = abrir(escrever(tmp_path, {"doc.md": "# Q\n", "paginas/q.md": "# Q\ntipo: dominio\n\nfrase que cruza\na quebra\n\n- item que\n  continua\n"}))
+    assert achar("cruza a quebra", quebrado) == achar("item que continua", quebrado) == ["Domínio: Q"]
 
 
 def test_c68_busca_vazia(t):
