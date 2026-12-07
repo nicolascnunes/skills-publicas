@@ -1,0 +1,4 @@
+canvas.html
+canvas.html.tmp
+__pycache__/
+.pytest_cache/
