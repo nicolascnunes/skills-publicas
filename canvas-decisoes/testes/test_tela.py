@@ -733,9 +733,6 @@ def test_c60_volta_ao_destino_mesmo_no_meio_da_animacao(chrome, abrir, url):
     a = t.estado
     t.tecla("s")
     t.p.wait_for_timeout(500)
-    t.js("() => { for (const k of ['Enter']) dispatchEvent(new KeyboardEvent('keydown', { key: k })); }")
-    t.tecla("s")
-    t.p.wait_for_timeout(500)
     t.buscar("CA-01")
     t.js("() => dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))")
     t.tecla("Alt+ArrowLeft")

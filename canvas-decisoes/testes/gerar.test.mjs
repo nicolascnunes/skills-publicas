@@ -280,7 +280,7 @@ test('extra: ator com acento e apelido com as', () => {
 
 test('extra: os exemplos literais de formato.md são aceitos', () => {
   const f = readFileSync(join(SKILL, 'referencias', 'formato.md'), 'utf8');
-  const bloco = (titulo, n = 0) => [...f.split(`\n## ${titulo}`)[1].split('\n## ')[0].matchAll(/^```\n([^]*?)^```$/gm)][n][1];
+  const bloco = (titulo, n = 0) => [...f.slice(f.indexOf(`\n## ${titulo}`)).matchAll(/^```\n([^]*?)^```$/gm)][n][1];
   const seq = f.match(/````\n(```mermaid\nsequenceDiagram[^]*?```)\n````/)[1], er = f.match(/````\n(```mermaid\nerDiagram[^]*?```)\n````/)[1];
   const tab = (id, cols) => `\n## ${id}\nestado: existente\n\n${TABELA}${cols.map((c) => `| ${c} | x | | |\n`).join('')}`;
   const pasta = doc({
