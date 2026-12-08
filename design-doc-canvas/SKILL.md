@@ -1,9 +1,9 @@
 ---
-name: canvas-decisoes
-description: Design doc como mapa navegável (canvas de decisões), sem servidor. Guarda critérios de aceite, personas, decisões, pontos em aberto, modelo de dados, integrações e fluxos em Markdown, e gera um canvas.html em que clicar num item mostra tudo o que ele impacta. Use quando o usuário pedir "canvas de decisões", "canvas do design doc", "mapa de decisões", "ver o impacto desta decisão", ou quiser transformar um design doc grande em mapa. Não use para protótipo de telas (isso é a skill prototipo) nem para design doc pequeno.
+name: design-doc-canvas
+description: Design doc como mapa navegável (design doc canvas), sem servidor. Guarda critérios de aceite, personas, decisões, pontos em aberto, modelo de dados, integrações e fluxos em Markdown, e gera um canvas.html em que clicar num item mostra tudo o que ele impacta. Use quando o usuário pedir "design doc canvas", "canvas de decisões", "canvas do design doc", "mapa de decisões", "ver o impacto desta decisão", ou quiser transformar um design doc grande em mapa. Não use para protótipo de telas (isso é a skill prototipo) nem para design doc pequeno.
 ---
 
-# canvas-decisoes
+# design-doc-canvas
 
 Você escreve os `.md`; quem monta o `canvas.html` é `scripts/gerar.mjs`, nunca você. O script só
 precisa de Node 18 ou mais novo, sem `npm install`. O canvas abre com duplo clique e não acessa a rede.

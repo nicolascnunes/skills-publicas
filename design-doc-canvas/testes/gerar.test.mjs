@@ -1,4 +1,4 @@
-// Provas do gerador pelo comando real. node --test canvas-decisoes/testes/gerar.test.mjs
+// Provas do gerador pelo comando real. node --test design-doc-canvas/testes/gerar.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GERAR = join(SKILL, 'scripts', 'gerar.mjs');
 const EXEMPLO = join(SKILL, 'exemplo');
-const base = mkdtempSync(join(tmpdir(), 'canvas-decisoes-'));
+const base = mkdtempSync(join(tmpdir(), 'design-doc-canvas-'));
 after(() => rmSync(base, { recursive: true, force: true }));
 
 let serie = 0;
@@ -292,12 +292,12 @@ test('C15: HTML, </script> e javascript: viram texto', () => {
 
 test('C73: os arquivos listados no README bastam, sem npm', () => {
   const readme = readFileSync(join(SKILL, '..', 'README.md'), 'utf8');
-  const lista = [...readme.matchAll(/raw\.githubusercontent\.com\/\S+?\/main\/(canvas-decisoes\/\S+)/g)].map((m) => m[1]);
-  assert.deepEqual(lista.sort(), ['canvas-decisoes/SKILL.md', 'canvas-decisoes/referencias/formato.md', 'canvas-decisoes/scripts/gerar.mjs', 'canvas-decisoes/scripts/visualizador.css', 'canvas-decisoes/scripts/visualizador.js']);
+  const lista = [...readme.matchAll(/raw\.githubusercontent\.com\/\S+?\/main\/(design-doc-canvas\/\S+)/g)].map((m) => m[1]);
+  assert.deepEqual(lista.sort(), ['design-doc-canvas/SKILL.md', 'design-doc-canvas/referencias/formato.md', 'design-doc-canvas/scripts/gerar.mjs', 'design-doc-canvas/scripts/visualizador.css', 'design-doc-canvas/scripts/visualizador.js']);
   const limpa = join(base, 'limpa');
   for (const f of lista) cpSync(join(SKILL, '..', f), join(limpa, f));
   const pasta = doc(MIN);
-  const r = spawnSync(process.execPath, [join(limpa, 'canvas-decisoes/scripts/gerar.mjs'), pasta], { encoding: 'utf8', cwd: limpa });
+  const r = spawnSync(process.execPath, [join(limpa, 'design-doc-canvas/scripts/gerar.mjs'), pasta], { encoding: 'utf8', cwd: limpa });
   assert.equal(r.status, 0, r.stderr);
   for (const m of readFileSync(GERAR, 'utf8').matchAll(/^import .* from '(.*)';$/gm)) assert.match(m[1], /^node:/);
 });

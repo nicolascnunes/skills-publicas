@@ -8,7 +8,7 @@ Sem dependências de npm: só Node 18 ou mais novo.
 | Skill | O que faz |
 | --- | --- |
 | `prototipo` | Protótipo de UI por iterações num canvas estilo Figma, sem servidor. Começa decidindo se vale prototipar ou implementar direto. Captura a tela real como `v1` (`scripts/capturar.js`), cria a próxima iteração com um arquivo por tela e por estado da interação, sem nunca editar iterações antigas, e gera o `canvas.html` (`scripts/gerar-canvas.mjs`), que abre com duplo clique, sem rede. |
-| `canvas-decisoes` | Design doc como mapa navegável, sem servidor. Critérios, personas, decisões, pontos em aberto, modelo de dados e fluxos ficam em Markdown; `scripts/gerar.mjs` valida as ligações e gera um `canvas.html` em que clicar num item mostra tudo o que ele impacta. Exemplo em `canvas-decisoes/exemplo`. |
+| `design-doc-canvas` | Design doc como mapa navegável, sem servidor. Critérios, personas, decisões, pontos em aberto, modelo de dados e fluxos ficam em Markdown; `scripts/gerar.mjs` valida as ligações e gera um `canvas.html` em que clicar num item mostra tudo o que ele impacta. Exemplo em `design-doc-canvas/exemplo`. |
 
 ## Fluxo da `prototipo`
 
@@ -29,22 +29,22 @@ node prototipo/scripts/gerar-canvas.mjs prototipos/<feature>
 Saídas: `0` canvas gerado · `1` pasta inválida · `2` iteração antiga alterada (crie a próxima
 `v<N>`) · `3` convenção de pastas inválida.
 
-## Fluxo da `canvas-decisoes`
+## Fluxo da `design-doc-canvas`
 
-1. Peça ao agente um canvas de decisões a partir de um design doc, de um PRD ou de uma conversa. Ele
-   escreve os `.md` em `design-docs/<feature>/` (formato em `canvas-decisoes/referencias/formato.md`).
+1. Peça ao agente um design doc canvas a partir de um design doc, de um PRD ou de uma conversa. Ele
+   escreve os `.md` em `design-docs/<feature>/` (formato em `design-doc-canvas/referencias/formato.md`).
 2. O agente roda o gerador e devolve o caminho do `canvas.html`.
 3. Abra com duplo clique. `Ctrl+K` busca, `?` mostra os atalhos e `E` exporta em texto para uma LLM.
 
 ```bash
-node canvas-decisoes/scripts/gerar.mjs canvas-decisoes/exemplo
+node design-doc-canvas/scripts/gerar.mjs design-doc-canvas/exemplo
 ```
 
 Saídas: `0` canvas gerado · `1` pasta inválida · `2` referência quebrada ou ID repetido · `3` formato
 inválido.
 
-Testes: `node --test canvas-decisoes/testes/gerar.test.mjs` e, com Python, pytest, Playwright e Chrome
-instalados, `python -m pytest canvas-decisoes/testes/test_tela.py`.
+Testes: `node --test design-doc-canvas/testes/gerar.test.mjs` e, com Python, pytest, Playwright e Chrome
+instalados, `python -m pytest design-doc-canvas/testes/test_tela.py`.
 
 ## Copiar para um ambiente sem `git clone`
 
@@ -58,11 +58,11 @@ https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/prototipo/s
 ```
 
 ```
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/canvas-decisoes/SKILL.md
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/canvas-decisoes/referencias/formato.md
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/canvas-decisoes/scripts/gerar.mjs
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/canvas-decisoes/scripts/visualizador.js
-https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/canvas-decisoes/scripts/visualizador.css
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/design-doc-canvas/SKILL.md
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/design-doc-canvas/referencias/formato.md
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/design-doc-canvas/scripts/gerar.mjs
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/design-doc-canvas/scripts/visualizador.js
+https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/design-doc-canvas/scripts/visualizador.css
 ```
 
 Pedido pronto para o agente, para a `prototipo`:
@@ -73,12 +73,12 @@ Pedido pronto para o agente, para a `prototipo`:
 > `prototipo/scripts/capturar.js`. Depois rode `node prototipo/scripts/gerar-canvas.mjs` sem
 > argumentos e confirme que ele sai com código 1 mostrando o uso.
 
-Para a `canvas-decisoes`:
+Para a `design-doc-canvas`:
 
-> Leia as 5 URLs da `canvas-decisoes` listadas na seção "Copiar para um ambiente sem `git clone`" do
+> Leia as 5 URLs da `design-doc-canvas` listadas na seção "Copiar para um ambiente sem `git clone`" do
 > README de https://github.com/nicolascnunes/skills-publicas e grave cada arquivo, byte a byte, na
-> nossa pasta de skills, mantendo os caminhos a partir de `canvas-decisoes/`. Depois rode
-> `node canvas-decisoes/scripts/gerar.mjs` sem argumentos e confirme que ele sai com código 1
+> nossa pasta de skills, mantendo os caminhos a partir de `design-doc-canvas/`. Depois rode
+> `node design-doc-canvas/scripts/gerar.mjs` sem argumentos e confirme que ele sai com código 1
 > mostrando o uso.
 
 ## Origem

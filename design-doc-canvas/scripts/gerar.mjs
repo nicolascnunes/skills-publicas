@@ -554,7 +554,7 @@ const html = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(doc.titulo)} · canvas de decisões</title>
+<title>${esc(doc.titulo)} · design doc canvas</title>
 <style>
 ${embutir('visualizador.css')}</style>
 </head>

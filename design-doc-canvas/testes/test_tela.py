@@ -1,4 +1,4 @@
-"""Provas de tela no Chrome real, por file://. python -m pytest canvas-decisoes/testes/test_tela.py"""
+"""Provas de tela no Chrome real, por file://. python -m pytest design-doc-canvas/testes/test_tela.py"""
 import json
 import re
 import shutil

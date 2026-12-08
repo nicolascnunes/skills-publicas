@@ -1,4 +1,4 @@
-// Visualizador do canvas de decisões. O gerar.mjs embute este arquivo no canvas.html.
+// Visualizador do design doc canvas. O gerar.mjs embute este arquivo no canvas.html.
 (() => {
   'use strict';
   const D = JSON.parse(document.getElementById('dados').textContent);
@@ -321,7 +321,7 @@
     }
     for (const f of frames.values()) medir(f);
   }
-  const CHAVE = `canvas-decisoes:${location.pathname}`;
+  const CHAVE = `design-doc-canvas:${location.pathname}`;
   const chaveLayout = (id) => id.replace(/^frame:/, '');
   function lerLocal() { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } }
   function colocar(f, x, y) { f.x = x; f.y = y; f.el.style.left = `${x}px`; f.el.style.top = `${y}px`; }
