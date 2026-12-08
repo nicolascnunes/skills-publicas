@@ -46,18 +46,25 @@ function criar(no) {
 
 // ---------- leitura ----------
 const ler = (nome) => readFileSync(join(pasta, nome), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
-const cercaDe = (l) => l.match(/^\s*(`{3,}|~{3,})/)?.[1];
+// Como no Markdown: depois das crases de abertura não pode vir outra crase (```x``` é código na linha).
+const cercaDe = (l) => l.match(/^\s*(`{3,}(?!.*`)|~{3,})/)?.[1];
 // Único lugar que decide se uma linha está dentro de bloco de código. Recebe a cerca aberta (ou null)
 // e devolve a que vale depois da linha. O bloco também pode abrir na linha de um item de lista.
 const fecha = (l, cerca) => !!cercaDe(l)?.startsWith(cerca) && /^\s*[`~]+\s*$/.test(l);
 const andarCerca = (cerca, l) => (cerca ? (fecha(l, cerca) ? null : cerca) : cercaDe(l.replace(/^\s*(?:(?:[-*+]|\d+[.)])\s+)+/, '')) ?? null);
 
 // Divide as linhas em seções nos títulos dos níveis pedidos, ignorando blocos de código.
-function secoes(linhas, niveis) {
+// Um título de item dentro de bloco de código é quase sempre bloco mal fechado: acusa, para o item não sumir.
+const CHAVES = /^(origem|status|persona|cobre|papel|envolve|estado|data|altera):/;
+function secoes(arq, niveis) {
+  const linhas = ler(arq);
   const lista = [{ nivel: 0, titulo: '', linha: 1, corpo: [] }];
   let cerca = null;
   linhas.forEach((texto, i) => {
     const antes = cerca;
+    if (antes && niveis.includes(texto.match(/^(#{2,3})\s/)?.[1].length) && CHAVES.test(linhas.slice(i + 1).find((l) => l.trim()) ?? '')) {
+      formato(arq, i + 1, `título de item dentro de bloco de código: feche o bloco antes dele ou recue o título ("${texto.trim()}")`);
+    }
     cerca = andarCerca(cerca, texto);
     const t = !antes && !cerca && texto.match(/^(#{1,6})\s+(.*?)\s*$/);
     if (t && niveis.includes(t[1].length)) lista.push({ nivel: t[1].length, titulo: t[2], linha: i + 1, corpo: [] });
@@ -116,7 +123,7 @@ function idTitulo(secao, arq, padrao, exemplo) {
 // ---------- doc.md ----------
 const doc = { titulo: '', modulo: '', descricao: [] };
 {
-  const s = secoes(ler('doc.md'), [1]);
+  const s = secoes('doc.md', [1]);
   if (!vazia(s[0]) || s.length !== 2) formato('doc.md', 1, 'esperado um único título "# Nome do doc" no começo');
   else {
     doc.titulo = s[1].titulo;
@@ -131,7 +138,7 @@ function lerItens(arq, { prefixo, tipo, grupo, regras, aoLer }) {
   if (!existsSync(join(pasta, arq))) return;
   const exemplo = `### ${prefixo}-01 · Título`;
   let atual = null;
-  for (const s of secoes(ler(arq), grupo ? [1, 2, 3] : [1, 3])) {
+  for (const s of secoes(arq, grupo ? [1, 2, 3] : [1, 3])) {
     if (s.nivel < 3) {
       if (!vazia(s)) formato(arq, s.corpo.find((l) => l.texto.trim()).n, `texto fora de um item, esperado: ${exemplo}`);
       if (s.nivel === 2) atual = grupo(s, arq);
@@ -192,7 +199,7 @@ lerItens('historico.md', {
 // ---------- personas e modelo ----------
 function lerBlocos(arq, aoLer) {
   if (!existsSync(join(pasta, arq))) return;
-  for (const s of secoes(ler(arq), [1, 2])) {
+  for (const s of secoes(arq, [1, 2])) {
     if (s.nivel === 2) aoLer(s);
     else if (!vazia(s)) formato(arq, s.corpo.find((l) => l.texto.trim()).n, 'texto fora de um item "## ..."');
   }
@@ -311,7 +318,7 @@ if (existsSync(dirPaginas)) {
   for (const f of readdirSync(dirPaginas).filter((x) => x.endsWith('.md')).sort()) {
     const arq = `paginas/${f}`;
     if (!/^[a-z0-9-]+\.md$/.test(f)) { formato(arq, 1, 'nome de página inválido, esperado minúsculas com hífen: kiwify.md'); continue; }
-    const s = secoes(ler(arq), [1]);
+    const s = secoes(arq, [1]);
     if (!vazia(s[0]) || s.length !== 2) { formato(arq, 1, 'esperado um único título "# Nome da página" no começo'); continue; }
     const { campos, resto } = lerCampos(s[1], arq, { tipo: { obrigatorio: true, valores: ['integracao', 'interface', 'processo', 'dominio'] }, envolve: {} });
     const no = criar({ id: `pagina:${f.slice(0, -3)}`, titulo: s[1].titulo, tipo: 'pagina', tipoPagina: valor(campos, 'tipo'), arq, linha: s[1].linha, corpo: resto });

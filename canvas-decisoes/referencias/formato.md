@@ -6,6 +6,8 @@ Vale para todos:
 - Logo abaixo vêm as linhas `chave: valor`, depois uma linha em branco e o texto em Markdown.
 - Um campo com várias referências separa por vírgula: `cobre: Customer.tax_id, pagina:kiwify`.
 - O título é texto simples: `[[...]]` e crases nele não viram ligação.
+- Dentro de um bloco de código, recue títulos que pareçam item (`## ...` seguido de `status:`). Sem
+  recuo, o script entende que o bloco ficou aberto e acusa a linha.
 - Não há texto solto fora de um item, só o título `# ...` do arquivo.
 
 ## IDs e referências
@@ -165,6 +167,7 @@ sequenceDiagram
 - Aceita `participant`, `actor`, `->>`, `-->>`, `alt`, `else`, `opt`, `loop`, `end` e `autonumber`.
 - O apelido do ator usa letras, números e hífen. Nome com espaço ou `::` vai depois de `as`:
   `participant O as Billing::Order`.
+- O bloco começa numa linha só dele, fora de citação e sem marcador de lista na frente.
 - `%% fluxo: id · Título` é obrigatório.
 - `%% id:` e `%% nota:` valem para a linha de cima. Só mensagem com `%% id:` pode ser citada.
 

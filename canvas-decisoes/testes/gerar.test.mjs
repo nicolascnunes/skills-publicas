@@ -125,9 +125,10 @@ test('C5: cada violação de formato sai 3 com arquivo:linha e o esperado', () =
     ['título de página', 'paginas/prov.md', '# Provedor\n', '', 'paginas/prov.md:1', '# Nome da página'],
     ['nome de página', 'paginas/Minha_Pagina.md', null, '# X\ntipo: dominio\n', 'paginas/Minha_Pagina.md:1', 'minúsculas com hífen'],
     ['diagrama em citação', 'paginas/prov.md', 'Texto.', '> ```mermaid\n> erDiagram\n> ```', 'paginas/prov.md:5', 'numa linha só dele'],
+    ['título engolido por bloco', 'em-aberto.md', 'Texto.', '- ```\n  aberto\n\n### A-02 · Dois\nstatus: aberto\n\n```json\n{}\n```', 'em-aberto.md:9', 'título de item dentro de bloco de código'],
     ['layout inválido', 'layout.json', null, '{"versao":1}', 'layout.json:1', 'Copiar layout'],
   ];
-  assert.equal(casos.length, 31);
+  assert.equal(casos.length, 32);
   for (const [nome, arq, de, para, onde, esperado] of casos) {
     const texto = de === null ? para : MIN[arq].replace(de, para);
     assert.notEqual(texto, MIN[arq], nome);
@@ -193,6 +194,41 @@ test('C8: bloco de código aberto na linha do item não esconde o que vem depois
   assert.deepEqual(d.nos.filter((n) => n.tipo === 'decisao').map((n) => n.id), ['D-01', 'D-02']);
   assert.equal(no(d, 'D-01').html, '<ul><li><pre><code>cod</code></pre></li></ul>');
   assert.ok(d.ligacoes.some((l) => l.de === 'D-02' && l.para === 'fluxo:ida' && l.tipo === 'menciona'));
+});
+
+test('C8: três crases que abrem e fecham na mesma linha não abrem bloco', () => {
+  for (const linha of ['- ```x``` roda', '```x``` roda']) {
+    const pasta = doc({ ...MIN,
+      'decisoes.md': `## Pedido\n\n### D-01 · Um\norigem: doc\n\n${linha}\n\n### D-02 · Dois\norigem: doc\n\nUsa \`fluxo:ida\`.\n\n\`\`\`json\n{}\n\`\`\`\n`,
+      'paginas/prov.md': MIN['paginas/prov.md'].replace('Texto.', linha) });
+    const r = gerar(pasta);
+    assert.equal(r.codigo, 0, r.err);
+    const d = dados(pasta);
+    assert.ok(no(d, 'D-01').html.includes('<code>x</code> roda'));
+    assert.ok(no(d, 'D-02').html.endsWith('<pre><code>{}</code></pre>'));
+    assert.ok(d.ligacoes.some((l) => l.de === 'D-02' && l.para === 'fluxo:ida'));
+  }
+});
+
+test('C23: cada tipo de item sobrevive a blocos de código no item anterior', () => {
+  // cerca de quatro crases só fecha com quatro ou mais; til não fecha crase
+  const codigos = ['- ```\n  a\n  ```', '```x``` b', '````\n```\n## a\n````', '~~~\n```\n~~~', '1. a\n   ```js\n   b\n\n   c\n   ```'];
+  const passos = 'Dado: a\nQuando: b\nEntão: c\n\n';
+  const pares = {
+    'criterios.md': (c) => `## Cenário 1 · X\n\n### CA-01 · A\nstatus: proposto\n\n${passos}${c}\n\n### CA-02 · B\nstatus: proposto\n\n${passos}`,
+    'decisoes.md': (c) => `## Pedido\n\n### D-01 · A\norigem: doc\n\n${c}\n\n### D-02 · B\norigem: doc\n`,
+    'em-aberto.md': (c) => `## Pedido\n\n### A-01 · A\nstatus: aberto\n\n${c}\n\n### A-02 · B\nstatus: aberto\n`,
+    'historico.md': (c) => `### M-01 · A\ndata: 2026-01-31\naltera: Pedido\n\n${c}\n\n### M-02 · B\ndata: 2026-01-31\naltera: Pedido\n`,
+    'personas.md': (c) => `## @ana · A\npapel: x\n\n${c}\n\n## @bia · B\npapel: x\n`,
+    'modelo.md': (c) => `${MIN['modelo.md']}\n${c}\n\n## Outra\nestado: nova\n\n${TABELA}| id | int | PK | |\n`,
+  };
+  for (const c of codigos) {
+    const pasta = doc({ ...MIN, ...Object.fromEntries(Object.entries(pares).map(([k, f]) => [k, f(c)])) });
+    const r = gerar(pasta);
+    assert.equal(r.codigo, 0, `${c}: ${r.err}`);
+    const ids = dados(pasta).nos.map((n) => n.id);
+    for (const id of ['CA-01', 'CA-02', 'D-01', 'D-02', 'A-01', 'A-02', 'M-01', 'M-02', '@ana', '@bia', 'Pedido', 'Outra']) assert.ok(ids.includes(id), `${id} sumiu com ${c}`);
+  }
 });
 
 test('C9: crase sem ID correspondente é código, sem erro', () => {
