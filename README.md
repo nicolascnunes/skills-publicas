@@ -9,6 +9,7 @@ Sem dependências de npm: só Node 18 ou mais novo.
 | --- | --- |
 | `prototipo` | Protótipo de UI por iterações num canvas estilo Figma, sem servidor. Começa decidindo se vale prototipar ou implementar direto. Captura a tela real como `v1` (`scripts/capturar.js`), cria a próxima iteração com um arquivo por tela e por estado da interação, sem nunca editar iterações antigas, e gera o `canvas.html` (`scripts/gerar-canvas.mjs`), que abre com duplo clique, sem rede. |
 | `design-doc-canvas` | Design doc como mapa navegável, sem servidor. Critérios, personas, decisões, pontos em aberto, modelo de dados e fluxos ficam em Markdown; `scripts/gerar.mjs` valida as ligações e gera um `canvas.html` em que clicar num item mostra tudo o que ele impacta. Exemplo em `design-doc-canvas/exemplo`. |
+| `modelo-voz-orca` | Instala o modelo de ditado Parakeet TDT v3 no Orca sem acesso ao Hugging Face. O arquivo de 705 MB fica em 15 partes de 48 MiB em `modelo-voz-orca/partes/`; `modelo-voz-orca/instalar.ps1` baixa, confere o SHA-256 de cada parte e do arquivo final e grava na pasta de modelos do Orca. |
 
 ## Fluxo da `prototipo`
 
@@ -80,6 +81,12 @@ Para a `design-doc-canvas`:
 > nossa pasta de skills, mantendo os caminhos a partir de `design-doc-canvas/`. Depois rode
 > `node design-doc-canvas/scripts/gerar.mjs` sem argumentos e confirme que ele sai com código 1
 > mostrando o uso.
+
+Para a `modelo-voz-orca` (Windows, PowerShell):
+
+> Leia https://raw.githubusercontent.com/nicolascnunes/skills-publicas/main/modelo-voz-orca/SKILL.md e
+> siga os passos: baixe o `instalar.ps1`, rode e me diga o código de saída e o caminho onde o modelo
+> foi instalado.
 
 ## Origem
 
